@@ -1,0 +1,765 @@
+desc: Humanizer and Chord Roller（ランダム化とハープ分散和音奏法の自動化）
+author: IWD1_Japan
+version: 1.00
+about:
+  楽譜表示はそのままに、メモリ上でハープ分散和音奏法および打鍵・離鍵・強弱のランダム処理をします。
+  音源の前に挿してください。
+  Delay＝０　　　分散和音なし、ランダム化
+  　　　　　＝１以上　分散和音、終端ぞろえ、ランダム化
+  Delay 0 applies per-note randomization;
+  a positive Delay enables harp rolls
+  and chord-end alignment.
+  Insert before the instrument.
+
+  EASTWESTのOpusにもKONTAKTにもＶＳＴにもなかったので、作りました。
+  高視認性ＧＵＩを設計しましたが、仕様でスライダーと極小文字になりました。
+  Work with Google AI, Visual Studio Code and Copilot.
+  ©2026.11
+
+  Preset
+       Solo:Attack/End   =100
+            Velocity     =10
+            Tune         =5
+            CC1(Dynamics)=10
+            CC10(Pan)    =24
+  Orchestra:Attack       =10
+            End          =50
+            Velocity/Tune=2
+            CC1/CC10     =2
+
+desc:Humanizer and Chord Roller（ランダム化とハープ分散和音奏法の自動化）
+// @description Humanizer and Chord Roller（ランダム化とハープ分散和音奏法の自動化） 
+// @version 1.0
+// @author IWD1_Japan
+// @about
+//   楽譜表示はそのままに、メモリ上でハープ分散和音奏法および打鍵・離鍵・強弱のランダム処理をします。
+//   音源の前に挿してください。
+//   Delay＝０　　　分散和音なし、ランダム化
+//   　　　　　＝１以上　分散和音、終端ぞろえ、ランダム化
+//   Delay 0 applies per-note randomization;
+//   a positive Delay enables harp rolls
+//   and chord-end alignment.
+//   Insert before the instrument.
+//   
+//   EASTWESTのOpusにもKONTAKTにもＶＳＴにもなかったので、作りました。
+//   高視認性ＧＵＩを設計しましたが、仕様でスライダーと極小文字になりました。
+//   Work with Google AI, Visual Studio Code and Copilot.
+//   ©2026.11
+//   
+//   Preset
+//        Solo:Attack/End   =100
+//             Velocity     =10
+//             Tune         =5
+//             CC1(Dynamics)=10
+//             CC10(Pan)    =24
+//   Orchestra:Attack       =10
+//             End          =50
+//             Velocity/Tune=2
+//             CC1/CC10     =2
+
+slider1:0<0,16,1{Omni,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}>Channel
+slider2:1<0,1,1{Down,Up}>Roll
+slider3:0<0,500,1>Delay(ms)(0=NoRoll)
+slider4:1<0,1,1{No,Yes}>2-note chords NoRoll
+slider5:0<0,200,1>Attack(ms)
+slider6:0<0,200,1>End(ms)
+slider7:0<0,24,1>Velocity Range
+slider8:0<0,100,1>Tune Range(cent)
+slider9:0<0,24,1>CC1 Range
+slider10:0<0,24,1>CC10 Range
+slider11:0<0,127,1>CC[  ](0=OFF)
+slider12:0<0,24,1>CC_Range
+slider13:0<0,127,1>CC[  ](0=OFF)
+slider14:0<0,24,1>CC_Range
+
+@init
+midi_buf_time = 10000;  
+midi_buf_msg1 = 15000;
+midi_buf_msg2 = 20000;
+midi_buf_msg3 = 25000;
+midi_buf_token = 70000;
+midi_buf_track_slot = 74000;
+midi_buf_max = 4000;
+midi_buf_ptr = 0;
+active_notes_delay = 9000;
+
+note_pitch = 0;
+note_vel = 128;
+note_channel = 33000;
+note_track_slot = 33200;
+note_disp_index = 4000;
+active_disp_index = 4200;
+disp_start_sample = 6000;
+disp_end_sample = 6200;
+disp_has_end = 6400;
+note_on_sample = 6600;
+active_note_pending = 6800;
+active_off_sample = 7000;
+active_off_pending = 7200;
+disp_delay_samples = 7400;
+disp_onset_pending = 7600;
+disp_group_id = 30000;
+disp_channel = 32800;
+disp_input_start_sample = 30200;
+disp_input_off_sample = 30400;
+disp_off_msg1 = 30600;
+disp_off_msg2 = 30800;
+disp_off_msg3 = 31000;
+note_group_id = 32400;
+disp_end_offset_samples = 32600;
+note_count = 0;
+track_max = 2048;
+track_state = 40000;
+track_pitch = 42048;
+track_channel = 44096;
+track_start_sample = 46144;
+track_group_id = 48192;
+track_disp_index = 50240;
+track_off_sample = 52288;
+track_off_msg1 = 54336;
+track_off_msg2 = 56384;
+track_off_msg3 = 58432;
+track_target_sample = 60480;
+track_end_offset_samples = 62528;
+track_next = 0;
+track_output_end_sample = 64576;
+track_off_token = 66624;
+track_forced_end_sample = 78000;
+off_token_serial = 0;
+
+function queue_track_off(track_slot end_sample) local(display_idx i insert_idx saved_msg1 saved_msg2 saved_msg3 saved_token saved_slot) (
+  end_sample < track_target_sample[track_slot] ? end_sample = track_target_sample[track_slot];
+  track_output_end_sample[track_slot] = end_sample;
+  off_token_serial += 1;
+  track_off_token[track_slot] = off_token_serial;
+  track_state[track_slot] = 5;
+  track_forced_end_sample[track_slot] = -1;
+  display_idx = track_disp_index[track_slot];
+  disp_group_id[display_idx] == track_group_id[track_slot] && disp_pitch[display_idx] == track_pitch[track_slot] && disp_channel[display_idx] == track_channel[track_slot] ? (
+    disp_end_sample[display_idx] = end_sample;
+    disp_has_end[display_idx] = 1;
+  );
+  midi_buf_ptr < midi_buf_max ? (
+    midi_buf_time[midi_buf_ptr] = end_sample;
+    midi_buf_msg1[midi_buf_ptr] = track_off_msg1[track_slot];
+    midi_buf_msg2[midi_buf_ptr] = track_off_msg2[track_slot];
+    midi_buf_msg3[midi_buf_ptr] = track_off_msg3[track_slot];
+    midi_buf_token[midi_buf_ptr] = track_off_token[track_slot];
+    midi_buf_track_slot[midi_buf_ptr] = track_slot;
+    midi_buf_ptr += 1;
+    saved_msg1 = track_off_msg1[track_slot];
+    saved_msg2 = track_off_msg2[track_slot];
+    saved_msg3 = track_off_msg3[track_slot];
+    saved_token = track_off_token[track_slot];
+    saved_slot = track_slot;
+    insert_idx = -1;
+    i = 0;
+    loop(midi_buf_ptr - 1,
+      insert_idx < 0 && midi_buf_time[i] == end_sample && (midi_buf_msg1[i] & $xF0) == $x90 && (midi_buf_msg1[i] & $x0F) == track_channel[track_slot] - 1 && midi_buf_msg2[i] == track_pitch[track_slot] && midi_buf_msg3[i] > 0 ? insert_idx = i;
+      i += 1;
+    );
+    insert_idx >= 0 ? (
+      i = midi_buf_ptr - 1;
+      while (i > insert_idx) (
+        midi_buf_time[i] = midi_buf_time[i - 1];
+        midi_buf_msg1[i] = midi_buf_msg1[i - 1];
+        midi_buf_msg2[i] = midi_buf_msg2[i - 1];
+        midi_buf_msg3[i] = midi_buf_msg3[i - 1];
+        midi_buf_token[i] = midi_buf_token[i - 1];
+        midi_buf_track_slot[i] = midi_buf_track_slot[i - 1];
+        i -= 1;
+      );
+      midi_buf_time[insert_idx] = end_sample;
+      midi_buf_msg1[insert_idx] = saved_msg1;
+      midi_buf_msg2[insert_idx] = saved_msg2;
+      midi_buf_msg3[insert_idx] = saved_msg3;
+      midi_buf_token[insert_idx] = saved_token;
+      midi_buf_track_slot[insert_idx] = saved_slot;
+    );
+  ) : (
+    midisend(0, track_off_msg1[track_slot], track_off_msg2[track_slot], track_off_msg3[track_slot]);
+    track_state[track_slot] = 0;
+  );
+);
+
+function finalize_roll_group(group_id) local(i j ready latest_end natural_end note_duration next_target note_end candidate_target) (
+  ready = 1;
+  latest_end = -1;
+  i = 0;
+  loop(track_max,
+    track_state[i] > 0 && track_group_id[i] == group_id ? (
+      track_state[i] != 4 && track_state[i] != 5 ? ready = 0;
+      track_state[i] == 4 ? (
+        note_duration = track_off_sample[i] - track_start_sample[i];
+        natural_end = track_target_sample[i] + note_duration;
+        natural_end < track_target_sample[i] ? natural_end = track_target_sample[i];
+        natural_end > latest_end ? latest_end = natural_end;
+      );
+    );
+    i += 1;
+  );
+  ready && latest_end >= 0 ? (
+    i = 0;
+    loop(track_max,
+      track_state[i] == 4 && track_group_id[i] == group_id ? (
+        note_end = latest_end + track_end_offset_samples[i];
+        next_target = 1000000000000000;
+        j = 0;
+        loop(track_max,
+          j != i && track_state[j] > 0 && track_pitch[j] == track_pitch[i] && track_channel[j] == track_channel[i] && track_start_sample[j] > track_start_sample[i] ? (
+            candidate_target = track_state[j] >= 3 ? track_target_sample[j] : track_start_sample[j];
+            candidate_target < next_target ? next_target = candidate_target;
+          );
+          j += 1;
+        );
+        next_target < note_end ? note_end = next_target;
+        queue_track_off(i, note_end);
+      );
+      i += 1;
+    );
+  );
+);
+
+function clamp_prior_same_pitch(pitch channel target_sample input_start_sample) local(i j token display_idx) (
+  i = 0;
+  loop(track_max,
+    track_state[i] > 0 && track_pitch[i] == pitch && track_channel[i] == channel && track_start_sample[i] < input_start_sample ? (
+      track_state[i] == 5 && track_output_end_sample[i] > target_sample ? (
+        track_output_end_sample[i] = target_sample;
+        display_idx = track_disp_index[i];
+        disp_group_id[display_idx] == track_group_id[i] && disp_pitch[display_idx] == pitch && disp_channel[display_idx] == channel ? (
+          disp_end_sample[display_idx] = target_sample;
+        );
+        token = track_off_token[i];
+        j = 0;
+        loop(midi_buf_ptr,
+          midi_buf_token[j] == token ? midi_buf_time[j] = target_sample;
+          j += 1;
+        );
+      ) : track_state[i] < 5 ? (
+        track_forced_end_sample[i] < 0 || target_sample < track_forced_end_sample[i] ? track_forced_end_sample[i] = target_sample;
+        track_state[i] == 4 ? queue_track_off(i, track_forced_end_sample[i]);
+      );
+    );
+    i += 1;
+  );
+);
+
+disp_time = 7800;
+disp_pitch = 8000;
+disp_age = 8200;
+disp_count = 0;
+max_disp = 128;
+
+cur_vel_view = 64;
+cur_tune_view = 0;
+cur_cc1_view = 64;
+cur_pan_view = 64;
+cur_custom_cc1_view = 64;
+cur_custom_cc2_view = 64;
+
+ms_to_samples = srate / 1000;
+time_out_samples = 4 * ms_to_samples; 
+chord_timer = -1;
+chord_group_serial = 0;
+chord_group_id = 0;
+total_samples = 0;
+last_time = time_precise();
+
+init_idx = 0;
+loop(max_disp,
+  disp_pitch[init_idx] = 0;
+  disp_age[init_idx] = 0;
+  disp_has_end[init_idx] = 0;
+  disp_group_id[init_idx] = -1;
+  disp_input_start_sample[init_idx] = 0;
+  disp_input_off_sample[init_idx] = -1;
+  init_idx += 1;
+);
+init_idx = 0;
+loop(128,
+  active_disp_index[init_idx] = -1;
+  active_note_pending[init_idx] = 0;
+  active_off_pending[init_idx] = 0;
+  init_idx += 1;
+);
+init_idx = 0;
+loop(track_max,
+  track_state[init_idx] = 0;
+  track_off_sample[init_idx] = -1;
+  track_output_end_sample[init_idx] = 0;
+  track_off_token[init_idx] = 0;
+  track_forced_end_sample[init_idx] = -1;
+  init_idx += 1;
+);
+
+@block
+total_samples += samplesblock;
+
+chord_timer >= 0 ? (
+  chord_timer -= samplesblock;
+  chord_timer < 0 ? (
+    is_2note_special = (note_count == 2 && slider4 == 1);
+    slider3 > 0 ? (
+      is_2note_special ? (
+        rand(2) > 1 ? (
+          temp_p = note_pitch[0]; note_pitch[0] = note_pitch[1]; note_pitch[1] = temp_p;
+          temp_v = note_vel[0]; note_vel[0] = note_vel[1]; note_vel[1] = temp_v;
+          temp_ch = note_channel[0]; note_channel[0] = note_channel[1]; note_channel[1] = temp_ch;
+          temp_track = note_track_slot[0]; note_track_slot[0] = note_track_slot[1]; note_track_slot[1] = temp_track;
+          temp_idx = note_disp_index[0]; note_disp_index[0] = note_disp_index[1]; note_disp_index[1] = temp_idx;
+          temp_sample = note_on_sample[0]; note_on_sample[0] = note_on_sample[1]; note_on_sample[1] = temp_sample;
+        );
+      ) : (
+        note_count > 1 ? (
+          i = 0;
+          loop(note_count,
+            j = i + 1;
+            loop(note_count - i - 1,
+              (slider2 == 1 && note_pitch[i] > note_pitch[j]) || (slider2 == 0 && note_pitch[i] < note_pitch[j]) ? (
+                temp_p = note_pitch[i]; note_pitch[i] = note_pitch[j]; note_pitch[j] = temp_p;
+                temp_v = note_vel[i]; note_vel[i] = note_vel[j]; note_vel[j] = temp_v;
+                temp_ch = note_channel[i]; note_channel[i] = note_channel[j]; note_channel[j] = temp_ch;
+                temp_track = note_track_slot[i]; note_track_slot[i] = note_track_slot[j]; note_track_slot[j] = temp_track;
+                temp_idx = note_disp_index[i]; note_disp_index[i] = note_disp_index[j]; note_disp_index[j] = temp_idx;
+                temp_sample = note_on_sample[i]; note_on_sample[i] = note_on_sample[j]; note_on_sample[j] = temp_sample;
+              );
+              j += 1;
+            );
+            i += 1;
+          );
+        );
+      );
+    );
+
+    i = 0;
+    loop(note_count,
+      interval_delay = (slider3 == 0 || is_2note_special) ? 0 : (i * slider3);
+      attack_rand = slider5 > 0 ? rand(slider5) : 0;
+      total_delay_ms = floor(interval_delay + attack_rand);
+      midi_delay_ms = total_delay_ms < 0 ? 0 : total_delay_ms;
+      active_notes_delay[note_pitch[i]] = midi_delay_ms;
+      target_sample = note_on_sample[i] + floor(midi_delay_ms * ms_to_samples);
+      prior_target_sample = -1;
+      track_search = 0;
+      loop(track_max,
+        track_state[track_search] >= 3 && track_pitch[track_search] == note_pitch[i] && track_channel[track_search] == note_channel[i] + 1 && track_start_sample[track_search] < note_on_sample[i] && track_target_sample[track_search] > prior_target_sample ? prior_target_sample = track_target_sample[track_search];
+        track_search += 1;
+      );
+      prior_target_sample > target_sample ? target_sample = prior_target_sample;
+      display_idx = note_disp_index[i];
+      disp_start_sample[display_idx] = target_sample;
+      disp_delay_samples[display_idx] = floor(midi_delay_ms * ms_to_samples);
+      end_rand = slider6 > 0 ? (rand(slider6 * 2) - slider6) : 0;
+      disp_end_offset_samples[display_idx] = floor(end_rand * ms_to_samples);
+      track_slot = note_track_slot[i];
+      track_state[track_slot] > 0 ? (
+        track_target_sample[track_slot] = target_sample;
+        track_end_offset_samples[track_slot] = disp_end_offset_samples[display_idx];
+        track_state[track_slot] == 1 ? track_state[track_slot] = 3 : track_state[track_slot] == 2 ? track_state[track_slot] = 4;
+        track_state[track_slot] == 4 && track_forced_end_sample[track_slot] >= 0 ? queue_track_off(track_slot, track_forced_end_sample[track_slot]);
+      );
+      clamp_prior_same_pitch(note_pitch[i], note_channel[i] + 1, target_sample, note_on_sample[i]);
+      disp_onset_pending[display_idx] = 2;
+      active_note_pending[note_pitch[i]] = 0;
+      active_disp_index[note_pitch[i]] = display_idx;
+
+      base_vel = note_vel[i];
+      val_rand_vel = slider7 > 0 ? (floor(rand(slider7 * 2)) - slider7) : 0;
+      final_vel = base_vel + val_rand_vel;
+      final_vel < 1 ? final_vel = 1 : final_vel > 127 ? final_vel = 127;
+      cur_vel_view = final_vel;
+
+      slider8 > 0 ? (
+        cent_rand = floor(rand(slider8 * 2)) - slider8;
+        tune_val = 64 + floor(cent_rand * 0.64);
+        tune_val < 0 ? tune_val = 0 : tune_val > 127 ? tune_val = 127;
+        cur_tune_view = cent_rand / 200;
+        midi_buf_ptr < midi_buf_max ? (
+          midi_buf_time[midi_buf_ptr] = target_sample;
+          midi_buf_msg1[midi_buf_ptr] = $xB0 | note_channel[i]; midi_buf_msg2[midi_buf_ptr] = 101; midi_buf_msg3[midi_buf_ptr] = 0;
+          midi_buf_token[midi_buf_ptr] = 0;
+          midi_buf_track_slot[midi_buf_ptr] = -1;
+          midi_buf_ptr += 1;
+        );
+        midi_buf_ptr < midi_buf_max ? (
+          midi_buf_time[midi_buf_ptr] = target_sample;
+          midi_buf_msg1[midi_buf_ptr] = $xB0 | note_channel[i]; midi_buf_msg2[midi_buf_ptr] = 100; midi_buf_msg3[midi_buf_ptr] = 1;
+          midi_buf_token[midi_buf_ptr] = 0;
+          midi_buf_track_slot[midi_buf_ptr] = -1;
+          midi_buf_ptr += 1;
+        );
+        midi_buf_ptr < midi_buf_max ? (
+          midi_buf_time[midi_buf_ptr] = target_sample;
+          midi_buf_msg1[midi_buf_ptr] = $xB0 | note_channel[i]; midi_buf_msg2[midi_buf_ptr] = 6; midi_buf_msg3[midi_buf_ptr] = tune_val;
+          midi_buf_token[midi_buf_ptr] = 0;
+          midi_buf_track_slot[midi_buf_ptr] = -1;
+          midi_buf_ptr += 1;
+        );
+      );
+
+      midi_buf_ptr < midi_buf_max ? (
+        midi_buf_time[midi_buf_ptr] = target_sample;
+        midi_buf_msg1[midi_buf_ptr] = $x90 | note_channel[i];
+        midi_buf_msg2[midi_buf_ptr] = note_pitch[i];
+        midi_buf_msg3[midi_buf_ptr] = final_vel;
+        midi_buf_token[midi_buf_ptr] = 0;
+        midi_buf_track_slot[midi_buf_ptr] = -1;
+        midi_buf_ptr += 1;
+      );
+
+      slider9 > 0 ? (
+        val_rand_cc1 = floor(rand(slider9 * 2)) - slider9;
+        final_cc1 = base_vel + val_rand_cc1;
+        final_cc1 < 0 ? final_cc1 = 0 : final_cc1 > 127 ? final_cc1 = 127;
+        midi_buf_ptr < midi_buf_max ? (
+          midi_buf_time[midi_buf_ptr] = target_sample;
+          midi_buf_msg1[midi_buf_ptr] = $xB0 | note_channel[i]; midi_buf_msg2[midi_buf_ptr] = 1; midi_buf_msg3[midi_buf_ptr] = final_cc1;
+          midi_buf_token[midi_buf_ptr] = 0;
+          midi_buf_track_slot[midi_buf_ptr] = -1;
+          midi_buf_ptr += 1;
+        );
+        cur_cc1_view = final_cc1;
+      );
+
+      slider10 > 0 ? (
+        val_rand_cc10 = floor(rand(slider10 * 2)) - slider10;
+        final_cc10 = 64 + val_rand_cc10;
+        final_cc10 < 0 ? final_cc10 = 0 : final_cc10 > 127 ? final_cc10 = 127;
+        midi_buf_ptr < midi_buf_max ? (
+          midi_buf_time[midi_buf_ptr] = target_sample;
+          midi_buf_msg1[midi_buf_ptr] = $xB0 | note_channel[i]; midi_buf_msg2[midi_buf_ptr] = 10; midi_buf_msg3[midi_buf_ptr] = final_cc10;
+          midi_buf_token[midi_buf_ptr] = 0;
+          midi_buf_track_slot[midi_buf_ptr] = -1;
+          midi_buf_ptr += 1;
+        );
+        cur_pan_view = final_cc10;
+      );
+
+      slider11 > 0 && slider12 > 0 ? (
+        val_rand_cco1 = floor(rand(slider12 * 2)) - slider12;
+        final_cco1 = base_vel + val_rand_cco1;
+        final_cco1 < 0 ? final_cco1 = 0 : final_cco1 > 127 ? final_cco1 = 127;
+        midi_buf_ptr < midi_buf_max ? (
+          midi_buf_time[midi_buf_ptr] = target_sample;
+          midi_buf_msg1[midi_buf_ptr] = $xB0 | note_channel[i]; midi_buf_msg2[midi_buf_ptr] = slider11; midi_buf_msg3[midi_buf_ptr] = final_cco1;
+          midi_buf_token[midi_buf_ptr] = 0;
+          midi_buf_track_slot[midi_buf_ptr] = -1;
+          midi_buf_ptr += 1;
+        );
+        cur_cc1_val = final_cco1;
+        cur_custom_cc1_view = final_cco1;
+      );
+
+      slider13 > 0 && slider14 > 0 ? (
+        val_rand_cco2 = floor(rand(slider14 * 2)) - slider14;
+        final_cco2 = base_vel + val_rand_cco2;
+        final_cco2 < 0 ? final_cco2 = 0 : final_cco2 > 127 ? final_cco2 = 127;
+        midi_buf_ptr < midi_buf_max ? (
+          midi_buf_time[midi_buf_ptr] = target_sample;
+          midi_buf_msg1[midi_buf_ptr] = $xB0 | note_channel[i]; midi_buf_msg2[midi_buf_ptr] = slider13; midi_buf_msg3[midi_buf_ptr] = final_cco2;
+          midi_buf_token[midi_buf_ptr] = 0;
+          midi_buf_track_slot[midi_buf_ptr] = -1;
+          midi_buf_ptr += 1;
+        );
+        cur_cc2_val = final_cco2;
+        cur_custom_cc2_view = final_cco2;
+      );
+
+      disp_time[display_idx] = total_delay_ms;
+      disp_pitch[display_idx] = note_pitch[i];
+      disp_age[display_idx] = 0;
+      i += 1;
+    );
+    group_id = note_group_id[0];
+    slider3 > 0 ? (
+      finalize_roll_group(group_id);
+    ) : (
+      track_search = 0;
+      loop(track_max,
+        track_state[track_search] == 4 && track_group_id[track_search] == group_id ? (
+            track_forced_end_sample[track_search] >= 0 ? (
+              queue_track_off(track_search, track_forced_end_sample[track_search]);
+            ) : (
+              note_duration = track_off_sample[track_search] - track_start_sample[track_search];
+              note_end_sample = track_target_sample[track_search] + note_duration + track_end_offset_samples[track_search];
+              queue_track_off(track_search, note_end_sample);
+            );
+          );
+        track_search += 1;
+      );
+    );
+    note_count = 0;
+  );
+);
+
+while (midirecv(offset, msg1, msg2, msg3)) (
+  status = msg1 & $xF0;
+  msg_ch = (msg1 & $x0F) + 1;
+  (slider1 == 0 || msg_ch == slider1) ? (
+    target_ch = msg_ch - 1;
+    status == $x90 && msg3 > 0 ? (
+      track_slot = -1;
+      track_search = 0;
+      while (track_search < track_max && track_slot < 0) (
+        track_state[track_next] == 0 ? (
+          track_slot = track_next;
+        ) : (
+          track_next = (track_next + 1) % track_max;
+        );
+        track_search += 1;
+      );
+      track_slot >= 0 ? (
+        track_next = (track_slot + 1) % track_max;
+        note_count == 0 ? (
+          chord_timer = time_out_samples;
+          chord_group_serial += 1;
+          chord_group_id = chord_group_serial;
+        );
+        note_pitch[note_count] = msg2;
+        note_vel[note_count] = msg3;
+        note_channel[note_count] = target_ch;
+        note_track_slot[note_count] = track_slot;
+        note_disp_index[note_count] = disp_count;
+        note_on_sample[note_count] = total_samples - samplesblock + offset;
+        note_group_id[note_count] = chord_group_id;
+        disp_pitch[disp_count] = msg2;
+        disp_time[disp_count] = 0;
+        disp_age[disp_count] = 0;
+        disp_start_sample[disp_count] = note_on_sample[note_count];
+        disp_input_start_sample[disp_count] = note_on_sample[note_count];
+        disp_end_sample[disp_count] = 0;
+        disp_input_off_sample[disp_count] = -1;
+        disp_has_end[disp_count] = 0;
+        disp_delay_samples[disp_count] = 0;
+        disp_onset_pending[disp_count] = 1;
+        disp_group_id[disp_count] = chord_group_id;
+        disp_channel[disp_count] = msg_ch;
+        track_state[track_slot] = 1;
+        track_pitch[track_slot] = msg2;
+        track_channel[track_slot] = msg_ch;
+        track_start_sample[track_slot] = note_on_sample[note_count];
+        track_group_id[track_slot] = chord_group_id;
+        track_disp_index[track_slot] = disp_count;
+        track_off_sample[track_slot] = -1;
+        track_forced_end_sample[track_slot] = -1;
+        active_disp_index[msg2] = disp_count;
+        active_note_pending[msg2] = 1;
+        active_off_pending[msg2] = 0;
+        disp_count = (disp_count + 1) % max_disp;
+        note_count += 1;
+      ) : (
+        midisend(offset, msg1, msg2, msg3);
+      );
+    ) : (
+      (status == $x80 || (status == $x90 && msg3 == 0)) ? (
+        event_sample = total_samples - samplesblock + offset;
+        track_slot = -1;
+        oldest_start_sample = 1000000000000000;
+        search_idx = 0;
+        loop(track_max,
+          track_state[search_idx] > 0 && track_pitch[search_idx] == msg2 && track_channel[search_idx] == msg_ch && track_off_sample[search_idx] < 0 && track_start_sample[search_idx] < oldest_start_sample ? (
+            track_slot = search_idx;
+            oldest_start_sample = track_start_sample[search_idx];
+          );
+          search_idx += 1;
+        );
+        track_slot >= 0 ? (
+          track_off_sample[track_slot] = event_sample;
+          track_off_msg1[track_slot] = msg1;
+          track_off_msg2[track_slot] = msg2;
+          track_off_msg3[track_slot] = msg3;
+          display_idx = track_disp_index[track_slot];
+          disp_group_id[display_idx] == track_group_id[track_slot] && disp_pitch[display_idx] == msg2 && disp_channel[display_idx] == msg_ch ? (
+            disp_input_off_sample[display_idx] = event_sample;
+            disp_off_msg1[display_idx] = msg1;
+            disp_off_msg2[display_idx] = msg2;
+            disp_off_msg3[display_idx] = msg3;
+          );
+          track_state[track_slot] == 1 ? track_state[track_slot] = 2 : track_state[track_slot] == 3 ? track_state[track_slot] = 4;
+          track_state[track_slot] == 4 ? (
+            track_forced_end_sample[track_slot] >= 0 ? (
+              queue_track_off(track_slot, track_forced_end_sample[track_slot]);
+            ) : (
+              slider3 > 0 ? (
+                finalize_roll_group(track_group_id[track_slot]);
+              ) : (
+                note_duration = track_off_sample[track_slot] - track_start_sample[track_slot];
+                note_end_sample = track_target_sample[track_slot] + note_duration + track_end_offset_samples[track_slot];
+                queue_track_off(track_slot, note_end_sample);
+              );
+            );
+          );
+        ) : (
+          midisend(offset, msg1, msg2, msg3);
+        );
+      ) : (
+        midisend(offset, msg1, msg2, msg3); 
+      );
+    );
+  ) : (
+    midisend(offset, msg1, msg2, msg3); 
+  );
+);
+
+b_idx = 0;
+loop(midi_buf_ptr,
+  total_samples >= midi_buf_time[b_idx] ? (
+    midisend(0, midi_buf_msg1[b_idx], midi_buf_msg2[b_idx], midi_buf_msg3[b_idx]);
+    midi_buf_token[b_idx] > 0 ? (
+      queued_track = midi_buf_track_slot[b_idx];
+      track_off_token[queued_track] == midi_buf_token[b_idx] ? (
+        track_state[queued_track] = 0;
+        track_off_sample[queued_track] = -1;
+      );
+    );
+    midi_buf_ptr > 1 ? (
+      midi_buf_time[b_idx] = midi_buf_time[midi_buf_ptr - 1];
+      midi_buf_msg1[b_idx] = midi_buf_msg1[midi_buf_ptr - 1];
+      midi_buf_msg2[b_idx] = midi_buf_msg2[midi_buf_ptr - 1];
+      midi_buf_msg3[b_idx] = midi_buf_msg3[midi_buf_ptr - 1];
+      midi_buf_token[b_idx] = midi_buf_token[midi_buf_ptr - 1];
+      midi_buf_track_slot[b_idx] = midi_buf_track_slot[midi_buf_ptr - 1];
+    );
+    midi_buf_ptr -= 1;
+    b_idx -= 1; 
+  );
+  b_idx += 1;
+);
+
+@gfx 600 390
+gfx_clear = 0x1A1A1A;
+now_time = time_precise();
+dt_ms = (now_time - last_time) * 1000;
+last_time = now_time;
+
+plot_left = 42;
+plot_zero = 560;
+plot_right = 560;
+plot_scale = (plot_right - plot_left) / 4000;
+plot_top = 150;
+plot_bottom = 325;
+
+gfx_setfont(1, "sans-serif", 14, 98);
+gfx_set(0.85, 0.85, 0.85, 1);
+readout_x = 24;
+readout_width = 108;
+readout_y = 22;
+gfx_line(readout_x, readout_y, readout_x + readout_width, readout_y);
+meter_x = readout_x + floor(cur_vel_view / 127 * readout_width);
+gfx_circle(meter_x, readout_y, 3, 1);
+gfx_x = 145; gfx_y = 14; gfx_drawstr("Velocity");
+gfx_x = 145; gfx_y = 29; gfx_printf("%d", cur_vel_view);
+
+readout_y = 54;
+gfx_line(readout_x, readout_y, readout_x + readout_width, readout_y);
+gfx_line(readout_x + readout_width / 2, readout_y - 4, readout_x + readout_width / 2, readout_y + 4);
+meter_x = readout_x + floor((cur_tune_view + 0.5) * readout_width);
+gfx_circle(meter_x, readout_y, 3, 1);
+gfx_x = 145; gfx_y = 46; gfx_drawstr("Tune");
+gfx_x = 145; gfx_y = 61; gfx_printf("%+.2f", cur_tune_view);
+
+readout_y = 86;
+gfx_line(readout_x, readout_y, readout_x + readout_width, readout_y);
+meter_x = readout_x + floor(cur_cc1_view / 127 * readout_width);
+gfx_circle(meter_x, readout_y, 3, 1);
+gfx_x = 145; gfx_y = 78; gfx_drawstr("CC1 (Dynamics)");
+gfx_x = 145; gfx_y = 93; gfx_printf("%d", cur_cc1_view);
+
+readout_y = 118;
+gfx_line(readout_x, readout_y, readout_x + readout_width, readout_y);
+meter_x = readout_x + floor(cur_pan_view / 127 * readout_width);
+gfx_circle(meter_x, readout_y, 3, 1);
+gfx_x = 145; gfx_y = 110; gfx_drawstr("CC10 (Pan)");
+gfx_x = 145; gfx_y = 125; gfx_printf("%d", cur_pan_view);
+
+gfx_set(0.85, 0.85, 0.85, 1);
+gfx_line(330, 22, 420, 22);
+custom_cc1_dot = 330 + floor(cur_custom_cc1_view / 127 * 90);
+gfx_circle(custom_cc1_dot, 22, 3, 1);
+gfx_x = 435; gfx_y = 14;
+slider11 > 0 ? gfx_printf("CC%d", slider11) : gfx_drawstr("CC off");
+gfx_x = 435; gfx_y = 29; gfx_printf("%d", cur_custom_cc1_view);
+gfx_line(330, 54, 420, 54);
+custom_cc2_dot = 330 + floor(cur_custom_cc2_view / 127 * 90);
+gfx_circle(custom_cc2_dot, 54, 3, 1);
+gfx_x = 435; gfx_y = 46;
+slider13 > 0 ? gfx_printf("CC%d", slider13) : gfx_drawstr("CC off");
+gfx_x = 435; gfx_y = 61; gfx_printf("%d", cur_custom_cc2_view);
+
+gfx_setfont(1, "sans-serif", 15, 98);
+gfx_set(0.34, 0.34, 0.34, 1);
+gfx_line(plot_left, plot_bottom, plot_right, plot_bottom);
+
+tick_ms = -4000;
+loop(9,
+  tick_x = plot_zero + tick_ms * plot_scale;
+  tick_ms != 0 ? (
+    gfx_set(0.23, 0.23, 0.23, 1);
+    gfx_line(tick_x, plot_top, tick_x, plot_bottom);
+  );
+  gfx_set(0.5, 0.5, 0.5, 1);
+  gfx_line(tick_x, plot_bottom, tick_x, plot_bottom + 8);
+  tick_ms += 500;
+);
+
+gfx_set(0.42, 0.42, 0.42, 1);
+gfx_line(plot_zero, plot_top, plot_zero, plot_bottom);
+
+gfx_set(0.5, 0.5, 0.5, 1);
+gfx_measurestr("-4s", label_width, label_height);
+gfx_x = plot_zero - 4000 * plot_scale - label_width / 2; gfx_y = 340; gfx_drawstr("-4s");
+gfx_measurestr("-3s", label_width, label_height);
+gfx_x = plot_zero - 3000 * plot_scale - label_width / 2; gfx_y = 340; gfx_drawstr("-3s");
+gfx_measurestr("-2s", label_width, label_height);
+gfx_x = plot_zero - 2000 * plot_scale - label_width / 2; gfx_y = 340; gfx_drawstr("-2s");
+gfx_measurestr("-1s", label_width, label_height);
+gfx_x = plot_zero - 1000 * plot_scale - label_width / 2; gfx_y = 340; gfx_drawstr("-1s");
+gfx_measurestr("0s", label_width, label_height);
+gfx_x = plot_zero - label_width / 2; gfx_y = 340; gfx_drawstr("0s");
+
+idx = 0;
+loop(max_disp,
+  p = disp_pitch[idx];
+  p > 0 && disp_onset_pending[idx] > 0 ? (
+    x_head = plot_zero + ((disp_start_sample[idx] - total_samples) / srate * 1000 * plot_scale);
+    disp_has_end[idx] == 1 ? (
+      x_tail = plot_zero + ((disp_end_sample[idx] - total_samples) / srate * 1000 * plot_scale);
+    ) : (
+      x_tail = plot_zero;
+    );
+
+    y_pos = 310 - ((p - 36) * 2.2);
+    y_pos < 165 ? y_pos = 165 : y_pos > 325 ? y_pos = 325;
+
+    (disp_has_end[idx] == 1 && x_tail <= plot_left) ? (
+      disp_pitch[idx] = 0;
+    ) : (
+      disp_has_end[idx] == 1 ? (
+        x_draw_start = x_head < plot_left ? plot_left : x_head;
+        x_draw_end = x_tail > plot_right ? plot_right : x_tail;
+      ) : x_head > plot_zero ? (
+        x_draw_start = plot_zero;
+        x_draw_end = x_head > plot_right ? plot_right : x_head;
+      ) : (
+        x_draw_start = x_head < plot_left ? plot_left : x_head;
+        x_draw_end = plot_zero;
+      );
+      x_head <= plot_right && x_draw_end >= plot_left && x_draw_end >= x_draw_start ? (
+        gfx_set(0.2, 0.7, 1.0, 1);
+        gfx_line(x_draw_start, y_pos, x_draw_end, y_pos);
+        gfx_line(x_draw_start, y_pos + 1, x_draw_end, y_pos + 1);
+
+        x_head >= plot_left ? (
+          gfx_set(1, 1, 1, 1);
+          gfx_circle(x_head, y_pos, 3, 1);
+        );
+        disp_has_end[idx] == 1 && x_tail >= plot_left && x_tail <= plot_right ? (
+          gfx_set(1, 1, 1, 1);
+          gfx_circle(x_tail, y_pos, 3, 1);
+        );
+      );
+    );
+  );
+  idx += 1;
+);
