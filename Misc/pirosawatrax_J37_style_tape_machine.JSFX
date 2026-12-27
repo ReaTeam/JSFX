@@ -1,0 +1,1056 @@
+desc: J37 style Tape machine
+author: pirosawatrax
+version: 1.0
+changelog: Initial release
+about:
+  J37 Tape Machine (JSFX) - README
+  ================================
+
+  # Overview
+  A JSFX effect for REAPER inspired by the Studer J37 tape machine.
+  It is unofficial, not affiliated with Studer, and not an exact model of the hardware.
+
+  Signal flow:
+  Input -> record amp -> record EQ -> tape saturation -> head bump -> gap loss
+  -> wow/flutter -> degradations (noise, crosstalk, print-through, dropout, hiss)
+  -> repro EQ -> playback amp -> output
+
+
+  # Quick start
+  1. Choose the 0 VU reference (default -18 dBFS).
+  2. Set VU Meter Source to Input and use Input (dB) to sit around 0 VU.
+  3. For more tape saturation, raise Input and lower Output by the same amount.
+  4. Use 2x while mixing, or 1x when you need less latency while recording.
+
+  # Pages
+  ```
+  == PAGE == [Global]           Chooses which sliders are shown: Global / Pre 1 / Pre 2 /
+                               Tape 1 / Tape 2 / Amp / Show All. Input and Output stay visible.
+                               It does not change the sound (REAPER 6.30 or later).
+  ```
+  # Global
+  ```
+  Values in [ ] are defaults.
+  Tape Speed [15 IPS]          Affects EQ, high end, head bump and speed variation.
+  Tape Formula [811]           888/811/815. Changes headroom, hysteresis and hiss level.
+  EQ Standard [CCIR]           Record/repro EQ: CCIR (15ips=35us, 7.5ips=70us), NAB (50us+3180us), Off.
+  Input (dB) [0]               Input gain.
+  Output (dB) [0]              Output gain.
+  0 VU = (dBFS peak) [-18]     Sine peak level that reads 0 VU. Sets how hard each stage is driven.
+  VU Meter Source [Output]     Input / Tape (just before tape) / Output.
+  Noise (Master) [On]          Turns hiss and hum on/off (does not affect Asperity).
+  Oversampling [2x]            1x / 2x / 4x. Higher means less aliasing and more CPU.
+  ```
+  # Pre: input transformer / record amp
+  ```
+  Section [On]                 Enables this section.
+  Trans Drive [0.5]            Transformer saturation amount.
+  Trans Low Fc (Hz) [100]      Low-band detector frequency; bass level below it adds drive.
+  Trans Attack (ms) [20]       Detector attack time.
+  Trans Release (ms) [200]     Detector release time.
+  Trans Low Sensitivity [0.5]  How much bass level increases the drive.
+  Cathode Shelf Fc (Hz) [120]  Low shelf frequency.
+  Cathode Shelf Gain (dB) [0]  Low shelf amount; negative values cut bass (0 = no effect).
+  Trans Resonance (kHz) [22]   Transformer high resonance frequency.
+  Cathode Bypass Ck (uF) [50]  Cathode bypass capacitor; smaller = less bass (0 = no capacitor: lower level, less distortion).
+  Cathode Rk (Ohm) [680]       Cathode resistor; sets the bass corner together with Ck.
+  Cathode Sensitivity [2.0]    Cathode feedback strength.
+  Asymmetry [0.2]              Positive/negative asymmetry; adds even harmonics.
+  Tube Drive [2.0]             Tube saturation amount (small-signal level is unchanged).
+  Tube Bias [0.2]              Operating point; changes the character of distortion.
+  Choke Res Fc (kHz) [16]      Choke resonance frequency.
+  Choke Res Q [0.8]            Choke resonance sharpness.
+  Choke Res Gain (dB) [2.5]    Choke resonance boost.
+  Plate LPF (kHz) [32]         Upper bandwidth limit.
+  Output Sat Drive 1 [1.0]     Output stage saturation, first step.
+  Output Sat Drive 2 [3.0]     Output stage saturation, second step.
+  Output Sat Threshold [0.55]  Level where saturation starts.
+  Amp Hiss [0.5]               Amplifier hiss level.
+  Hiss Drive Link [0.3]        Slightly raises hiss (up to +50%); does not follow the actual drive.
+  Hum [0.5]                    Mains hum level.
+  Hum Drive Link [0.1]         Slightly raises hum (up to +20%); does not follow the actual drive.
+  Hum Frequency [50 Hz]        50 or 60 Hz.
+  ```
+
+  # Tape
+  ```
+  Section [On]                 Enables the tape section, including record/repro EQ.
+  Bias [1.0]                   0=Under, 1=Nominal, 2=Over. In this plugin, raising it saturates
+                               slightly more, and above 1 it also loses highs (unlike real tape).
+  Record Drive [1.0]           Tape saturation depth (level stays about the same).
+  Thickness [0.5]              Thicker tape loses a little more high end.
+  Saturation [1.0]             Strength of the magnetization curve.
+  Hysteresis Width [0.2]       Width of the hysteresis (dependence on past input).
+  Coercivity [0.5]             Strength of the hysteresis effect.
+  Head Bump [0.5]              Low boost: 40/100 Hz at 15ips, 20/50 Hz at 7.5ips.
+  Wow/Flutter Depth [0.3]      At 1.0 about +/-0.25% at 15ips, 1.5x that at 7.5ips
+                               (random variation can push it slightly higher).
+  Wow Rate (Hz) [3.5]          Wow speed. Drift runs at 0.317x, flutter at 2.618x.
+  Flutter Mix [0.3]            Amount of the faster flutter component.
+  Scrape Flutter [0=off]       Fine jitter from tape friction (up to +/-5us).
+  Gap Loss [Off]               Head gap high-frequency loss (15ips=18kHz, 7.5ips=12kHz).
+  Asperity [0=off]             Grainy noise that follows the signal level.
+  Crosstalk [0=off]            L/R leakage (0.02 is about -34 dB).
+  Print-through [0=off]        Level of pre- and post-echo (0.1 = -20 dB).
+  Print-through Time (ms) [120] Echo spacing.
+  Dropout [0=off]              Maximum depth of brief level dips (about 1 per second, 1-11 ms).
+  Hiss [0.2]                   Tape hiss level.
+  Hiss Brightness [0.5]        0 = dark, 1 = white.
+  ```
+
+  # Amp: playback amp
+  ```
+  Section [On]                 Enables this section.
+  Output Drive [0.5]           Push-pull stage saturation.
+  Feedback [0.3]               Higher raises the level where distortion starts (simplified feedback).
+  Transformer Color [0.2]      Low cut (up to 20 Hz) and a boost near 18 kHz (up to +2 dB).
+  ```
+  # VU meters
+  Needle meters for L/R. The lamp lights when the output reaches -0.1 dBFS.
+
+  # Latency
+  ```
+  Reported to the DAW automatically.
+    Oversampling 2x/4x : 96 samples
+    Tape section on    : about 5 ms
+    Print-through on   : plus the print-through time
+  ```
+  # Notes
+  - 4x is CPU heavy, and sounds slightly darker than 2x.
+  - The internal rate is capped at 384 kHz (at 192 kHz, 4x runs as 2x).
+
+
+
+slider61:0<0,6,1{Global,Pre 1: Transformer / Cathode,Pre 2: Tube / Output / Noise,Tape 1: Saturation / Transport,Tape 2: Effects,Amp,Show All}>== PAGE ==
+
+// ---- 全体 ----
+slider1:1<0,1,1{7.5 IPS,15 IPS}>Tape Speed
+slider2:1<0,2,1{888,811,815}>Tape Formula
+slider3:0<0,2,1{CCIR,NAB,Off}>EQ Standard
+slider4:0<-24,24,0.1>Input (dB)
+slider5:0<-24,24,0.1>Output (dB)
+slider6:-18<-24,-8,0.5>0 VU = (dBFS peak)
+slider7:2<0,2,1{Input,Tape,Output}>VU Meter Source
+slider8:1<0,1,1{Off,On}>Noise (Master)
+
+// ---- 入力トランス / 録音アンプ ----
+slider9:1<0,2,1{1x,2x,4x}>Oversampling
+
+slider10:1<0,1,1{Off,On}>Pre: Section
+slider11:0.5<0.01,4,0.01>Pre: Trans Drive
+slider12:100<40,200,1>Pre: Trans Low Fc (Hz)
+slider13:20<1,100,1>Pre: Trans Attack (ms)
+slider14:200<20,1000,1>Pre: Trans Release (ms)
+slider15:0.5<0,10,0.1>Pre: Trans Low Sensitivity
+slider16:120<60,140,1>Pre: Cathode Shelf Fc (Hz)
+slider17:0<-8,0,0.1>Pre: Cathode Shelf Gain (dB)
+slider18:22<15,24,0.1>Pre: Trans Resonance (kHz)
+slider19:50<0,50,0.1>Pre: Cathode Bypass Ck (uF)
+slider20:680<100,2000,10>Pre: Cathode Rk (Ohm)
+slider21:2.0<0.1,10,0.1>Pre: Cathode Sensitivity
+slider22:0.2<0,0.6,0.01>Pre: Asymmetry
+slider23:2.0<0.5,10,0.1>Pre: Tube Drive
+slider24:0.2<-1,1,0.01>Pre: Tube Bias
+slider25:16<10,18,0.1>Pre: Choke Res Fc (kHz)
+slider26:0.8<0.5,1.2,0.1>Pre: Choke Res Q
+slider27:2.5<0.1,3,0.01>Pre: Choke Res Gain (dB)
+slider28:32<25,35,0.1>Pre: Plate LPF (kHz)
+slider29:1.0<0.1,10,0.1>Pre: Output Sat Drive 1
+slider30:3.0<0.1,10,0.1>Pre: Output Sat Drive 2
+slider31:0.55<0,1,0.01>Pre: Output Sat Threshold
+slider32:0.5<0,1,0.01>Pre: Amp Hiss
+slider33:0.3<0,1,0.01>Pre: Hiss Drive Link
+slider34:0.5<0,1,0.01>Pre: Hum
+slider35:0.1<0,1,0.01>Pre: Hum Drive Link
+slider36:0<0,1,1{50 Hz,60 Hz}>Pre: Hum Frequency
+
+// ---- テープ ----
+slider37:1<0,1,1{Off,On}>Tape: Section
+slider38:1<0,2,0.1>Tape: Bias (0=Under 1=Nom 2=Over)
+slider39:1<0.5,3,0.1>Tape: Record Drive
+slider40:0.5<0,1,0.01>Tape: Thickness
+slider41:1<0.5,2,0.1>Tape: Saturation
+slider42:0.2<0,0.5,0.01>Tape: Hysteresis Width
+slider43:0.5<0,1,0.01>Tape: Coercivity
+slider44:0.5<0,1,0.01>Tape: Head Bump
+slider45:0.3<0,1,0.01>Tape: Wow/Flutter Depth
+slider46:3.5<0.5,10,0.1>Tape: Wow Rate (Hz)
+slider47:0.3<0,1,0.01>Tape: Flutter Mix
+slider48:0<0,1,0.01>Tape: Scrape Flutter (0=off)
+slider49:0<0,1,1{Off,On}>Tape: Gap Loss
+slider50:0<0,1,0.01>Tape: Asperity (0=off)
+slider51:0<0,0.1,0.001>Tape: Crosstalk (0=off)
+slider52:0<0,0.1,0.001>Tape: Print-through (0=off)
+slider53:120<20,1000,1>Tape: Print-through Time (ms)
+slider54:0<0,1,0.01>Tape: Dropout (0=off)
+slider55:0.2<0,1,0.01>Tape: Hiss
+slider56:0.5<0,1,0.01>Tape: Hiss Brightness
+
+// ---- 再生アンプ ----
+slider57:1<0,1,1{Off,On}>Amp: Section
+slider58:0.5<0,1,0.01>Amp: Output Drive
+slider59:0.3<0,1,0.01>Amp: Feedback
+slider60:0.2<0,1,0.01>Amp: Transformer Color
+
+in_pin:Left
+in_pin:Right
+out_pin:Left
+out_pin:Right
+
+// 信号の流れ:
+//   Input -> 入力トランス/録音アンプ -> 録音EQ -> テープ飽和 -> ヘッドバンプ
+//   -> ワウ/フラッター -> テープの各種劣化 -> 再生EQ -> 再生アンプ -> Output
+// 0 VU のサイン波のピークが、各段で次の内部レベルになるように揃える
+//   録音アンプ: PRE_LEVEL / テープ: TAPE_LEVEL / 再生アンプ: AMP_LEVEL
+
+@init
+
+PRE_LEVEL = 0.03;
+TAPE_LEVEL = 0.3;
+AMP_LEVEL = 0.2;
+NOISE_REF = 0.126;   // ノイズ量の基準 (-18 dBFS)
+
+BUF_SIZE = 65536;
+TAPS = 48;            // オーバーサンプリング FIR の位相あたりタップ数
+fs = srate;           // 係数計算に使うサンプルレート
+PR_SIZE = 1048576;
+
+// ============ 基本の部品 ============
+
+function tanh(x) local(e)
+(
+  e = exp(2 * min(max(x, -20), 20));
+  (e - 1) / (e + 1)
+);
+
+function lpf_coef(fc)
+(
+  1 - exp(-2 * $pi * min(fc, fs * 0.45) / fs)
+);
+
+function op_set(fc) instance(g)
+(
+  g = lpf_coef(fc);
+);
+
+function op_lp(x) instance(g z)
+(
+  z += g * (x - z)
+);
+
+function op_hp(x) instance(g z)
+(
+  z += g * (x - z);
+  x - z
+);
+
+// type: 0=LPF 1=HPF 2=Peak 3=LowShelf 4=HighShelf
+function bq_set(type, freq, q, gain_db)
+  local(amp, w, cosw, sinw, alpha, sq, b0, b1, b2, a0, a1, a2)
+  instance(cb0 cb1 cb2 ca1 ca2)
+(
+  freq = min(max(freq, 1), fs * 0.45);
+  amp = 10 ^ (gain_db / 40);
+  w = 2 * $pi * freq / fs;
+  cosw = cos(w);
+  sinw = sin(w);
+  alpha = sinw / (2 * q);
+  sq = 2 * sqrt(amp) * alpha;
+  type == 0 ? (
+    b0 = (1 - cosw) / 2; b1 = 1 - cosw; b2 = b0;
+    a0 = 1 + alpha; a1 = -2 * cosw; a2 = 1 - alpha;
+  ) : type == 1 ? (
+    b0 = (1 + cosw) / 2; b1 = -(1 + cosw); b2 = b0;
+    a0 = 1 + alpha; a1 = -2 * cosw; a2 = 1 - alpha;
+  ) : type == 2 ? (
+    b0 = 1 + alpha * amp; b1 = -2 * cosw; b2 = 1 - alpha * amp;
+    a0 = 1 + alpha / amp; a1 = -2 * cosw; a2 = 1 - alpha / amp;
+  ) : type == 3 ? (
+    b0 = amp * ((amp + 1) - (amp - 1) * cosw + sq);
+    b1 = 2 * amp * ((amp - 1) - (amp + 1) * cosw);
+    b2 = amp * ((amp + 1) - (amp - 1) * cosw - sq);
+    a0 = (amp + 1) + (amp - 1) * cosw + sq;
+    a1 = -2 * ((amp - 1) + (amp + 1) * cosw);
+    a2 = (amp + 1) + (amp - 1) * cosw - sq;
+  ) : (
+    b0 = amp * ((amp + 1) + (amp - 1) * cosw + sq);
+    b1 = -2 * amp * ((amp - 1) + (amp + 1) * cosw);
+    b2 = amp * ((amp + 1) + (amp - 1) * cosw - sq);
+    a0 = (amp + 1) - (amp - 1) * cosw + sq;
+    a1 = 2 * ((amp - 1) - (amp + 1) * cosw);
+    a2 = (amp + 1) - (amp - 1) * cosw - sq;
+  );
+  cb0 = b0 / a0; cb1 = b1 / a0; cb2 = b2 / a0;
+  ca1 = a1 / a0; ca2 = a2 / a0;
+);
+
+function bq(x) local(y) instance(cb0 cb1 cb2 ca1 ca2 x1 x2 y1 y2)
+(
+  y = cb0 * x + cb1 * x1 + cb2 * x2 - ca1 * y1 - ca2 * y2;
+  x2 = x1; x1 = x;
+  y2 = y1; y1 = y;
+  y
+);
+
+// ============ 録音EQ / 再生EQ ============
+// 録音: (g1 + s*t1) / (g2 + s*t2) を双一次変換。再生はその正確な逆フィルター
+
+function sh_set(g1, t1, g2, t2) instance(n0 n1 d0 d1) local(k)
+(
+  k = 2 * fs;
+  n0 = g1 + k * t1; n1 = g1 - k * t1;
+  d0 = g2 + k * t2; d1 = g2 - k * t2;
+);
+
+function sh_rec(x) instance(n0 n1 d0 d1 rx ry)
+(
+  ry = (n0 * x + n1 * rx - d1 * ry) / d0;
+  rx = x;
+  ry
+);
+
+function sh_play(x) instance(n0 n1 d0 d1 px py)
+(
+  py = (d0 * x + d1 * px - n1 * py) / n0;
+  px = x;
+  py
+);
+
+// ============ 入力トランス / 録音アンプ ============
+
+function env_set(atk_ms, rel_ms) instance(atk rel)
+(
+  atk = 1 - exp(-1 / (atk_ms * 0.001 * fs));
+  rel = 1 - exp(-1 / (rel_ms * 0.001 * fs));
+);
+
+function env_run(x) local(level) instance(val atk rel)
+(
+  level = abs(x);
+  val += (level - val) * (level > val ? atk : rel)
+);
+
+function tube_set(rk, ck_uf, sens, asym, bias) instance(coef fb th_neg b s0 m)
+  local(th, t)
+(
+  coef = ck_uf > 0 ? 1 - exp(-1 / (rk * ck_uf * 0.000001 * fs)) : 1;
+  fb = sens * 0.5;
+  th_neg = max(0.1, 1 - asym * 1.5);
+  th = bias >= 0 ? 1 : th_neg;
+  b = bias * th;
+  t = tanh(b / th);
+  s0 = th * t;
+  m = 1 - t * t;
+);
+
+function tube(x, drive) local(c, k, w, th, y, t) instance(coef fb th_neg b s0 m vk)
+(
+  c = x * drive - fb * (1 - coef) * vk + b;
+  k = fb * coef / m;
+  w = 0;
+  loop(5,
+    th = w >= 0 ? 1 : th_neg;
+    t = tanh(w / th);
+    w -= (w + k * (th * t - s0) - c) / (1 + k * (1 - t * t));
+  );
+  th = w >= 0 ? 1 : th_neg;
+  y = (th * tanh(w / th) - s0) / m;
+  vk += coef * (y - vk);
+  y / drive
+);
+
+function sym_sat(x, th, d1, d2) local(ax, s)
+(
+  ax = abs(x);
+  ax <= th ? x : (
+    s = tanh((ax - th) * d1) / d1;
+    s = tanh(s * d2) / d2;
+    (th + s) * sign(x)
+  )
+);
+
+function pre_set()
+(
+  this.env.env_set(slider13, slider14);
+  this.xf.op_set(slider12);
+  this.hp18.bq_set(1, 18, 0.5, 0);
+  this.shelf.bq_set(3, slider16, 0.707, slider17);
+  this.res.bq_set(2, slider18 * 1000, 0.6, 2.5);
+  this.lp1.op_set(28000); this.lp2.op_set(28000);
+  this.hp1.op_set(6);     this.hp2.op_set(6);
+  this.t1.tube_set(slider20, slider19, slider21, slider22, slider24);
+  this.t2.tube_set(slider20, slider19, slider21, slider22, slider24);
+  this.choke.bq_set(2, slider25 * 1000, slider26, slider27);
+  this.plate.bq_set(0, slider28 * 1000, 0.707, 0);
+  this.air.bq_set(4, 16000, 0.5, 0.8);
+  this.dc.bq_set(1, 8, 0.5, 0);
+  this.low.bq_set(3, 60, 0.5, 1.0);
+  this.lpout.op_set(25000);
+);
+
+function pre_run(x) local(d)
+(
+  d = slider11 + this.env.env_run(this.xf.op_lp(x)) * slider15;
+  x = tanh(x * d) / d;
+  x = this.res.bq(this.shelf.bq(this.hp18.bq(x)));
+  x = this.hp1.op_hp(this.t1.tube(this.lp1.op_lp(x), slider23));
+  x = this.hp2.op_hp(this.t2.tube(this.lp2.op_lp(x), slider23));
+  x = this.plate.bq(this.choke.bq(x));
+  x = sym_sat(x, slider31, slider29, slider30);
+  this.lpout.op_lp(this.low.bq(this.dc.bq(this.air.bq(x))))
+);
+
+function amphiss(level) instance(z)
+(
+  z += 0.2 * (rand(2) - 1 - z);
+  z * level
+);
+
+// ============ テープ飽和 ============
+
+function langevin(x) local(x2)
+(
+  x2 = x * x;
+  abs(x) < 0.1 ?
+    x * (0.333333 - x2 * (0.022222 - x2 * 0.002116))
+  :
+    1 / tanh(x) - 1 / x
+);
+
+function tape_sat(x) local(w, b, k) instance(env p pk)
+(
+  x = this.erf2.op_lp(this.erf1.op_lp(x));
+
+  // バイアス包絡
+  env += bias_g * (abs(x) - env);
+  b = bias_lv / (1 + ripple_d * env * 5);
+
+  // ヒステリシス (play演算子)
+  pk = max(abs(x), pk * sat_rel);
+  w = min(hyst_w, pk * 0.03);
+  p = min(max(p, x - w), x + w);
+  x += hyst_c * (p - x);
+
+  // Langevin 飽和 (小信号でゲイン1)
+  k = sat_k * (1 + b * 0.5) / 1.5;
+  this.dcb.bq(3 * langevin(k * x) / k)
+);
+
+// ============ テープ走行 / 劣化 ============
+
+// 3次補間つきの変調ディレイ
+function delay_run(x, d) instance(buf) local(rpos, i, f, ym1, y0, y1, y2, c1, c2, c3)
+(
+  buf[wp] = x;
+  rpos = wp - d + BUF_SIZE;
+  i = floor(rpos);
+  f = rpos - i;
+  ym1 = buf[(i - 1) & (BUF_SIZE - 1)];
+  y0  = buf[ i      & (BUF_SIZE - 1)];
+  y1  = buf[(i + 1) & (BUF_SIZE - 1)];
+  y2  = buf[(i + 2) & (BUF_SIZE - 1)];
+  c1 = 0.5 * (y1 - ym1);
+  c2 = ym1 - 2.5 * y0 + 2 * y1 - 0.5 * y2;
+  c3 = 0.5 * (y2 - ym1) + 1.5 * (y0 - y1);
+  ((c3 * f + c2) * f + c1) * f + y0
+);
+
+function lfo(rate) instance(phase)
+(
+  phase += rate / srate;
+  phase >= 1 ? phase -= 1;
+  sin(2 * $pi * phase)
+);
+
+function asp_run(x) local(white) instance(z1 z2 env)
+(
+  env += asp_env_g * (abs(x) - env);
+  white = rand(2) - 1;
+  z1 += asp_g1 * (white - z1);
+  z2 += asp_g2 * (z1 - z2);
+  x + (z1 - z2) * env * slider50 * 0.5
+);
+
+// 原音を T 遅らせ、前後 T の位置に転写音を足す
+function print_run(x) instance(pbuf) local(dry, post)
+(
+  pbuf[pr_wp] = x;
+  dry  = pbuf[(pr_wp - pr_t + PR_SIZE) & (PR_SIZE - 1)];
+  post = pbuf[(pr_wp - 2 * pr_t + PR_SIZE) & (PR_SIZE - 1)];
+  slider52 > 0 ? dry + (x + post) * slider52 : x
+);
+
+function tapehiss() local(white) instance(lp)
+(
+  white = rand(2) - 1;
+  lp += hiss_g * (white - lp);
+  (lp + slider56 * (white - lp)) * hiss_lv
+);
+
+// ============ 再生アンプ ============
+
+// 正負対称。しきい値の前後で傾きが連続
+function pushpull(x) local(d, mag)
+(
+  d = x * pp_gain;
+  mag = abs(d);
+  mag > pp_th ? d = sign(d) * (pp_th + pp_room * tanh((mag - pp_th) / pp_room));
+  d / pp_gain
+);
+
+function amp_run(x)
+(
+  x = pushpull(this.cf.op_lp(x));
+  slider60 > 0 ? x = this.pk.bq(this.txhp.op_hp(x));
+  x
+);
+
+// ============ オーバーサンプリング ============
+// Kaiser 窓の線形位相 FIR。アップ + ダウンで TAPS サンプルちょうど遅れる
+
+function bessel_i0(x) local(sum, term, n)
+(
+  sum = term = 1;
+  n = 1;
+  loop(30,
+    term *= (x / (2 * n)) * (x / (2 * n));
+    sum += term;
+    n += 1;
+  );
+  sum
+);
+
+function up_push(x) instance(ubuf upos)
+(
+  upos = (upos + 1) & 63;
+  ubuf[upos] = x;
+);
+
+function up_get(k) instance(ubuf upos) local(sum, i, j)
+(
+  sum = 0; i = k; j = 0;
+  loop(k == 0 ? TAPS + 1 : TAPS,
+    sum += fir[i] * ubuf[(upos - j + 64) & 63];
+    i += os; j += 1;
+  );
+  sum * os
+);
+
+function dn_push(x) instance(dbuf dpos)
+(
+  dpos = (dpos + 1) & 255;
+  dbuf[dpos] = x;
+);
+
+function dn_get() instance(dbuf dpos) local(sum, i)
+(
+  sum = 0; i = 0;
+  loop(fir_len,
+    sum += fir[i] * dbuf[(dpos - i + 256) & 255];
+    i += 1;
+  );
+  sum
+);
+
+function os_setup() local(i, t, r, total, beta)
+(
+  beta = 8;
+  fir_len = TAPS * os + 1;
+  total = 0; i = 0;
+  loop(fir_len,
+    t = (i - (fir_len - 1) / 2) / os;
+    r = 2 * i / (fir_len - 1) - 1;
+    fir[i] = (abs(t) < 0.000001 ? 1 : sin($pi * t) / ($pi * t))
+      * bessel_i0(beta * sqrt(max(0, 1 - r * r))) / bessel_i0(beta);
+    total += fir[i];
+    i += 1;
+  );
+  i = 0;
+  loop(fir_len, fir[i] /= total; i += 1);
+  memset(hist, 0, 4 * (64 + 256));
+);
+
+// ============ オーバーサンプリングする区間 ============
+
+// 前段: 録音アンプ -> 録音EQ -> テープ飽和
+function front(x)
+(
+  slider10 ? x = this.pre.pre_run(x);
+  this.tapein = x;
+  slider37 ? (
+    x *= to_tape;
+    slider3 != 2 ? (
+      x = this.hf.sh_rec(x);
+      slider3 == 1 ? x = this.lf.sh_rec(x);
+    );
+    // Drive は音量を変えず、歪みの深さだけを変える
+    x = this.sat.tape_sat(x * slider39) / slider39;
+  );
+  x
+);
+
+// 後段: 再生EQ (録音EQの逆) -> 再生アンプ
+function back(x)
+(
+  slider37 ? (
+    slider3 != 2 ? (
+      slider3 == 1 ? x = this.lf.sh_play(x);
+      x = this.hf.sh_play(x);
+    );
+    x /= to_tape;
+  );
+  slider57 ? x = this.amp.amp_run(x * to_amp) / to_amp;
+  x
+);
+
+function run_front(x) local(k, out)
+(
+  os == 1 ? this.front(x) : (
+    this.ua.up_push(x);
+    k = 0;
+    loop(os,
+      this.da.dn_push(this.front(this.ua.up_get(k)));
+      k == 0 ? out = this.da.dn_get();
+      k += 1;
+    );
+    out
+  )
+);
+
+function run_back(x) local(k, out)
+(
+  os == 1 ? this.back(x) : (
+    this.ub.up_push(x);
+    k = 0;
+    loop(os,
+      this.db.dn_push(this.back(this.ub.up_get(k)));
+      k == 0 ? out = this.db.dn_get();
+      k += 1;
+    );
+    out
+  )
+);
+
+// ============ VUメーター ============
+
+// 整流 + 2段平滑 (約300msで99%に到達)
+function vu_run(x) instance(v1 v2)
+(
+  v1 += vu_g * (abs(x) - v1);
+  v2 += vu_g * (v1 - v2)
+);
+
+// ============ 初期化 ============
+
+l.buf = 0;               r.buf = BUF_SIZE;
+l.pbuf = 2 * BUF_SIZE;   r.pbuf = l.pbuf + PR_SIZE;
+memset(0, 0, r.pbuf + PR_SIZE);
+fir = r.pbuf + PR_SIZE;
+hist = fir + 256;
+l.ua.ubuf = hist;        l.ub.ubuf = hist + 64;
+r.ua.ubuf = hist + 128;  r.ub.ubuf = hist + 192;
+l.da.dbuf = hist + 256;  l.db.dbuf = hist + 512;
+r.da.dbuf = hist + 768;  r.db.dbuf = hist + 1024;
+os > 0 ? os_setup();
+wp = 0;
+pr_wp = 0;
+
+noise = noise_target = noise_count = 0;
+sc_z1 = sc_z2 = 0;
+drop_timer = 0;
+drop_depth = 0;
+drop_gain = 1;
+hum_phase = 0;
+peak_hold_l = peak_hold_r = 0;
+
+noise_g = 1 - exp(-2 * $pi * 1 / srate);
+smooth_g = 1 - exp(-1 / (0.05 * srate));
+pk_rel = exp(-1 / (0.1 * srate));
+drop_smooth = 1 - exp(-1 / (0.002 * srate));
+vu_g = 1 - exp(-1 / (0.045 * srate));
+asp_env_g = lpf_coef(500);
+asp_g1 = lpf_coef(2725);
+asp_g2 = lpf_coef(805);
+hiss_g = lpf_coef(2200);
+
+sc_g1 = lpf_coef(4500);
+sc_g2 = lpf_coef(2500);
+sc_var = (sc_g1 / (2 - sc_g1) + sc_g2 / (2 - sc_g2)
+  - 2 * sc_g1 * sc_g2 / (1 - (1 - sc_g1) * (1 - sc_g2))) / 3;
+sc_norm = 0.35 / sqrt(sc_var);
+
+base_delay = floor(0.005 * srate);
+started = 0;
+
+@slider
+
+// ---- 表示ページの切り替え (Input と Output は常に表示) ----
+on = slider61 == 0 || slider61 == 6;
+slider_show(slider1, on);
+slider_show(slider2, on);
+slider_show(slider3, on);
+slider_show(slider6, on);
+slider_show(slider7, on);
+slider_show(slider8, on);
+slider_show(slider9, on);
+on = slider61 == 1 || slider61 == 6;
+slider_show(slider10, on);
+slider_show(slider11, on);
+slider_show(slider12, on);
+slider_show(slider13, on);
+slider_show(slider14, on);
+slider_show(slider15, on);
+slider_show(slider16, on);
+slider_show(slider17, on);
+slider_show(slider18, on);
+slider_show(slider19, on);
+slider_show(slider20, on);
+slider_show(slider21, on);
+slider_show(slider22, on);
+on = slider61 == 2 || slider61 == 6;
+slider_show(slider23, on);
+slider_show(slider24, on);
+slider_show(slider25, on);
+slider_show(slider26, on);
+slider_show(slider27, on);
+slider_show(slider28, on);
+slider_show(slider29, on);
+slider_show(slider30, on);
+slider_show(slider31, on);
+slider_show(slider32, on);
+slider_show(slider33, on);
+slider_show(slider34, on);
+slider_show(slider35, on);
+slider_show(slider36, on);
+on = slider61 == 3 || slider61 == 6;
+slider_show(slider37, on);
+slider_show(slider38, on);
+slider_show(slider39, on);
+slider_show(slider40, on);
+slider_show(slider41, on);
+slider_show(slider42, on);
+slider_show(slider43, on);
+slider_show(slider44, on);
+slider_show(slider45, on);
+slider_show(slider46, on);
+slider_show(slider47, on);
+on = slider61 == 4 || slider61 == 6;
+slider_show(slider48, on);
+slider_show(slider49, on);
+slider_show(slider50, on);
+slider_show(slider51, on);
+slider_show(slider52, on);
+slider_show(slider53, on);
+slider_show(slider54, on);
+slider_show(slider55, on);
+slider_show(slider56, on);
+on = slider61 == 5 || slider61 == 6;
+slider_show(slider57, on);
+slider_show(slider58, on);
+slider_show(slider59, on);
+slider_show(slider60, on);
+
+ips15 = slider1 == 1;
+
+// ---- オーバーサンプリング (内部レートは最大 384kHz) ----
+new_os = min(2 ^ slider9, max(1, floor(384000 / srate)));
+new_os = floor(new_os + 0.5);
+new_os != os ? (
+  os = new_os;
+  os_setup();
+);
+fs = srate * os;   // ここから「内部レート」の係数
+
+// ---- レベル ----
+in_gain = 10 ^ (slider4 / 20);
+out_gain = 10 ^ (slider5 / 20);
+ref = 10 ^ (slider6 / 20);
+to_int = PRE_LEVEL / ref;
+to_tape = TAPE_LEVEL / PRE_LEVEL;
+to_amp = AMP_LEVEL / PRE_LEVEL;
+
+// ---- 録音アンプ ----
+l.pre.pre_set();
+r.pre.pre_set();
+
+amp_hiss = 0.0003 * slider32 * (1 + slider33 * 0.5) * slider8 * PRE_LEVEL / NOISE_REF;
+hum_gain = slider34 * (1 + slider35 * 0.2) * slider8 * PRE_LEVEL / NOISE_REF;
+hum_inc = (slider36 == 1 ? 60 : 50) / srate;
+
+// ---- 録音EQ / 再生EQ ----
+// CCIR: 15ips=35us, 7.5ips=70us / NAB: 50us + 3180us
+hf_t = slider3 == 1 ? 0.000050 : ips15 ? 0.000035 : 0.000070;
+l.hf.sh_set(1, hf_t, 1, hf_t / 8);
+r.hf.sh_set(1, hf_t, 1, hf_t / 8);
+// NAB の低域 (録音側で持ち上げる。直流は約+10dBで頭打ち)
+l.lf.sh_set(1, 0.00318, 0.3, 0.00318);
+r.lf.sh_set(1, 0.00318, 0.3, 0.00318);
+
+// ---- テープ飽和 ----
+erf_fc = ips15 ? 18000 : 12000;
+erf_fc *= 1 - 0.3 * (slider40 - 0.5);
+erf_fc *= 1 - 0.25 * max(slider38 - 1, 0);
+l.sat.erf1.op_set(erf_fc); l.sat.erf2.op_set(erf_fc);
+r.sat.erf1.op_set(erf_fc); r.sat.erf2.op_set(erf_fc);
+l.sat.dcb.bq_set(1, 5, 0.5, 0);
+r.sat.dcb.bq_set(1, 5, 0.5, 0);
+
+slider2 == 0 ? (
+  headroom = 0.85; width_mul = 1.3; coerc_mul = 0.8; hiss_mul = 1.2;
+) : slider2 == 1 ? (
+  headroom = 1.0;  width_mul = 1.0; coerc_mul = 1.0; hiss_mul = 1.0;
+) : (
+  headroom = 1.1;  width_mul = 0.7; coerc_mul = 1.2; hiss_mul = 0.8;
+);
+sat_k = 2 * slider41 / headroom;
+hyst_w = slider42 * 0.1 * width_mul;
+hyst_c = min(slider43 * coerc_mul, 0.9);
+slider38 <= 1 ? (
+  bias_lv = 0.5 + slider38 * 0.5;
+  ripple_d = 0.6 - slider38 * 0.3;
+) : (
+  bias_lv = 1.0 + (slider38 - 1) * 0.35;
+  ripple_d = 0.3 - (slider38 - 1) * 0.1;
+);
+ripple_d *= ips15 ? 1 : 1.33;
+bias_g = 1 - pow(1 - (ips15 ? 0.8 : 0.6) * 0.1, 48000 / fs);
+sat_rel = exp(-1 / (0.1 * fs));
+
+// ---- 再生アンプ ----
+pp_gain = 1 + slider58;
+pp_th = 0.3 + slider59 * 0.5;
+pp_room = 1 - slider59 * 0.3;
+l.amp.cf.op_set(50000);
+r.amp.cf.op_set(50000);
+l.amp.txhp.op_set(20 * slider60);
+r.amp.txhp.op_set(20 * slider60);
+l.amp.pk.bq_set(2, min(18000, fs * 0.4), 0.7, slider60 * 2);
+r.amp.pk.bq_set(2, min(18000, fs * 0.4), 0.7, slider60 * 2);
+
+fs = srate;        // ここから元のレートの係数
+
+// ---- ヘッドバンプ ----
+ips15 ? (
+  hb_f1 = 40; hb_g1 = 3.5; hb_q1 = 0.6;
+  hb_f2 = 100; hb_g2 = 2.0; hb_q2 = 0.5;
+) : (
+  hb_f1 = 20; hb_g1 = 3.0; hb_q1 = 0.5;
+  hb_f2 = 50; hb_g2 = 1.5; hb_q2 = 0.4;
+);
+l.hb1.bq_set(2, hb_f1, hb_q1, hb_g1 * slider44);
+r.hb1.bq_set(2, hb_f1, hb_q1, hb_g1 * slider44);
+l.hb2.bq_set(2, hb_f2, hb_q2, hb_g2 * slider44);
+r.hb2.bq_set(2, hb_f2, hb_q2, hb_g2 * slider44);
+
+// ---- ワウ / フラッター ----
+wow_rate = slider46;
+drift_rate = slider46 * 0.317;
+flut_rate = slider46 * 2.618;
+dev = slider45 * 0.0025 * (ips15 ? 1 : 1.5) / 1.7;
+wow_target = dev / (2 * $pi * wow_rate) * srate;
+drift_target = dev * 0.4 / (2 * $pi * drift_rate) * srate;
+flut_target = dev * 0.3 * slider47 / (2 * $pi * flut_rate) * srate;
+!started ? (
+  wow_amp = wow_target;
+  drift_amp = drift_target;
+  flut_amp = flut_target;
+  started = 1;
+);
+sc_amp = slider48 * 0.000005 * srate;
+
+// ---- 劣化 ----
+l.gap.op_set(ips15 ? 18000 : 12000);
+r.gap.op_set(ips15 ? 18000 : 12000);
+pr_t = min(floor(slider53 * 0.001 * srate), PR_SIZE / 2 - 1);
+hiss_lv = slider55 * hiss_mul * 0.001 * slider8 * TAPE_LEVEL / NOISE_REF;
+
+// ---- レイテンシー通知 ----
+pdc_delay = (os > 1 ? 2 * TAPS : 0)
+  + (slider37 ? base_delay + (slider52 > 0 ? pr_t : 0) : 0);
+pdc_bot_ch = 0;
+pdc_top_ch = 2;
+
+@sample
+
+xl = spl0 * in_gain;
+xr = spl1 * in_gain;
+meter_in_l = xl / ref;
+meter_in_r = xr / ref;
+
+// 内部レベルへ
+xl *= to_int;
+xr *= to_int;
+
+// ======== 録音アンプ -> 録音EQ -> テープ飽和 ========
+xl = l.run_front(xl);
+xr = r.run_front(xr);
+
+meter_tape_l = l.tapein * slider39 / PRE_LEVEL;
+meter_tape_r = r.tapein * slider39 / PRE_LEVEL;
+
+// ======== テープ走行と劣化 ========
+slider37 ? (
+  xl = l.hb2.bq(l.hb1.bq(xl));
+  xr = r.hb2.bq(r.hb1.bq(xr));
+
+  slider49 ? (
+    xl = l.gap.op_lp(xl);
+    xr = r.gap.op_lp(xr);
+  );
+
+  // ---- 走行の揺れ (左右共通) ----
+  noise_count <= 0 ? (
+    noise_target = rand(2) - 1;
+    noise_count = srate * 0.25;
+  );
+  noise_count -= 1;
+  noise += noise_g * (noise_target - noise);
+
+  wow_amp += smooth_g * (wow_target - wow_amp);
+  drift_amp += smooth_g * (drift_target - drift_amp);
+  flut_amp += smooth_g * (flut_target - flut_amp);
+
+  white = rand(2) - 1;
+  sc_z1 += sc_g1 * (white - sc_z1);
+  sc_z2 += sc_g2 * (sc_z1 - sc_z2);
+
+  speed_var = 1 + 0.2 * noise;
+  dly = base_delay
+    + wow_amp * wow.lfo(wow_rate * speed_var)
+    + drift_amp * drift.lfo(drift_rate)
+    + flut_amp * flut.lfo(flut_rate * speed_var)
+    + sc_amp * max(-1, min(1, (sc_z1 - sc_z2) * sc_norm));
+
+  xl = l.delay_run(xl, dly);
+  xr = r.delay_run(xr, dly);
+  wp = (wp + 1) & (BUF_SIZE - 1);
+
+  // ---- 劣化 ----
+  slider50 > 0 ? (
+    xl = l.asp.asp_run(xl);
+    xr = r.asp.asp_run(xr);
+  );
+
+  slider51 > 0 ? (
+    tl = xl + xr * slider51;
+    xr += xl * slider51;
+    xl = tl;
+  );
+
+  xl = l.print_run(xl);
+  xr = r.print_run(xr);
+  pr_wp = (pr_wp + 1) & (PR_SIZE - 1);
+
+  drop_timer > 0 ? (
+    drop_timer -= 1;
+  ) : (
+    slider54 > 0 && rand(1) < 1 / srate ? (
+      drop_timer = floor((0.001 + rand(0.01)) * srate);
+      drop_depth = rand(1) * slider54;
+    );
+  );
+  target = drop_timer > 0 ? 1 - drop_depth : 1;
+  drop_gain += drop_smooth * (target - drop_gain);
+  xl *= drop_gain;
+  xr *= drop_gain;
+
+  xl += l.th.tapehiss();
+  xr += r.th.tapehiss();
+
+);
+
+// ======== 再生EQ -> 再生アンプ ========
+xl = l.run_back(xl);
+xr = r.run_back(xr);
+
+// 録音アンプのヒスとハムは元のレートで加える
+slider10 ? (
+  hum_phase += hum_inc;
+  hum_phase >= 1 ? hum_phase -= 1;
+  hum = (0.00015 * sin(2 * $pi * hum_phase) + 0.00008 * sin(4 * $pi * hum_phase)) * hum_gain;
+  xl += l.ah.amphiss(amp_hiss) + hum;
+  xr += r.ah.amphiss(amp_hiss) + hum;
+);
+
+// ======== 出力 ========
+spl0 = xl / to_int * out_gain;
+spl1 = xr / to_int * out_gain;
+
+peak_hold_l = max(abs(spl0), peak_hold_l * pk_rel);
+peak_hold_r = max(abs(spl1), peak_hold_r * pk_rel);
+
+// VU
+slider7 == 0 ? (
+  ml = meter_in_l; mr = meter_in_r;
+) : slider7 == 1 ? (
+  ml = meter_tape_l; mr = meter_tape_r;
+) : (
+  ml = spl0 / ref; mr = spl1 / ref;
+);
+l.vu.vu_run(ml);
+r.vu.vu_run(mr);
+
+@gfx 460 190
+
+// サイン波のピークが 0 VU レベルのとき 0 VU を指すように換算する
+function vu_pos(db)
+(
+  10 ^ ((db - 3) / 20)
+);
+
+function vu_draw(x0, y0, w, h, level, peak, label)
+  local(cx, cy, rad, i, db, ang, pos, s, c)
+(
+  gfx_set(0.93, 0.89, 0.76, 1);
+  gfx_rect(x0, y0, w, h);
+
+  cx = x0 + w * 0.5;
+  cy = y0 + h * 0.95;
+  rad = min(h * 0.68, w * 0.56);
+
+  // 目盛り
+  i = 0;
+  loop(11,
+    db = i == 0 ? -20 : i == 1 ? -10 : i == 2 ? -7 : i == 3 ? -5 : i == 4 ? -3 :
+         i == 5 ? -2 : i == 6 ? -1 : i == 7 ? 0 : i == 8 ? 1 : i == 9 ? 2 : 3;
+    ang = (-48 + 96 * vu_pos(db)) * $pi / 180;
+    s = sin(ang); c = cos(ang);
+    db > 0 ? gfx_set(0.75, 0.1, 0.05, 1) : gfx_set(0.1, 0.1, 0.1, 1);
+    gfx_line(cx + s * rad, cy - c * rad, cx + s * (rad + 8), cy - c * (rad + 8), 1);
+    (db == -20 || db == -10 || db == -5 || db == 0 || db == 3) ? (
+      gfx_x = cx + s * (rad + 18) - 8;
+      gfx_y = cy - c * (rad + 18) - 6;
+      gfx_printf("%d", db);
+    );
+    i += 1;
+  );
+
+  // 針
+  pos = min(level / 10 ^ (3 / 20), 1.08);
+  ang = (-48 + 96 * pos) * $pi / 180;
+  gfx_set(0.05, 0.05, 0.05, 1);
+  gfx_line(cx, cy, cx + sin(ang) * (rad + 4), cy - cos(ang) * (rad + 4), 1);
+
+  gfx_x = x0 + 8; gfx_y = y0 + h - 18;
+  gfx_drawstr(label);
+  gfx_x = cx - 8; gfx_y = cy - rad * 0.45;
+  gfx_drawstr("VU");
+
+  // ピークランプ (出力が -0.1 dBFS 以上)
+  peak >= 0.989 ? gfx_set(1, 0.1, 0.05, 1) : gfx_set(0.45, 0.25, 0.22, 1);
+  gfx_circle(x0 + w - 14, y0 + h - 12, 5, 1);
+);
+
+gfx_clear = 0x202020;
+gfx_setfont(1, "Arial", 13);
+
+half = (gfx_w - 30) * 0.5;
+mh = gfx_h - 45;
+// 整流平均値 -> サイン波ピーク相当に換算
+vu_draw(10, 10, half, mh, l.vu.v2 * $pi / 2, peak_hold_l, "L");
+vu_draw(20 + half, 10, half, mh, r.vu.v2 * $pi / 2, peak_hold_r, "R");
+
+gfx_set(0.9, 0.9, 0.9, 1);
+gfx_x = 10; gfx_y = gfx_h - 26;
+gfx_printf("Source: %s    0 VU = %.1f dBFS",
+  slider7 == 0 ? "Input" : slider7 == 1 ? "Tape" : "Output", slider6);
