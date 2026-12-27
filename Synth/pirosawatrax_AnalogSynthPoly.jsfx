@@ -1,0 +1,617 @@
+desc: AnalogSynthPoly
+author: pirosawatrax
+version: 1.0
+about:
+  ANALOG SYNTH POLY
+  =================
+
+  A polyphonic, analog-style synthesizer for REAPER (JSFX).
+
+  Each voice has two independent paths, and each path has its own
+  oscillator, filter, filter envelope, and amp envelope.
+
+
+  FEATURES
+  --------
+
+  - Up to 32 voices
+  - 2 oscillators with 7 waveforms
+  - 2 resonant 12 dB/oct filters (LPF / BPF / HPF) with drive
+  - Separate ADSR envelopes for filter and amp on each path
+  - 1 global LFO for pitch, pulse width, and cutoff
+  - Unison (1-4 layers) and portamento
+  - Velocity, pitch bend, mod wheel, and sustain pedal support
+
+
+  INSTALLATION
+  ------------
+
+  1. In REAPER, choose Options > Show REAPER resource path in explorer/finder.
+  2. Copy the .jsfx file into the "Effects" folder.
+  3. Open the FX browser, press F5 to rescan, and search for "analog synth poly".
+  4. Insert it on a track, arm the track for MIDI input, and enable monitoring.
+
+
+  PAGES
+  -----
+
+  The "== Page ==" slider selects which group of controls is shown:
+  Osc, Filter, Amp, LFO, or Global.
+
+
+  OSC PAGE
+  --------
+
+  These controls exist separately for Osc1 and Osc2.
+
+  - Waveform: saw, square, triangle, pulse, sine, white noise, pink noise.
+    Default: saw.
+  - Octave: -7 to +7. Default: 0.
+  - Semitone: -24 to +24. Default: 0.
+  - Fine: -100 to +100 cents. Default: 0 (Osc1), +7 (Osc2).
+  - PulseWidth: 1 to 99 %. Default: 50 %. Affects the pulse waveform only.
+  - Level: 0 to 1. Default: 0.5.
+
+  Saw, square, and pulse use PolyBLEP to reduce aliasing.
+
+
+  FILTER PAGE
+  -----------
+
+  These controls exist separately for Filter1 and Filter2.
+
+  - Type: LPF, BPF, HPF. Default: LPF.
+  - Cutoff: 20 to 20000 Hz. Default: 12000 Hz.
+  - Resonance: 0 to 1. Default: 0.2.
+  - Drive: 0 to 4. Default: 0 (bypassed). Soft clipping after the filter.
+  - Key Tracking: 0 to 1. Default: 0. At 1, the cutoff follows the keyboard
+    one octave per octave, centered on MIDI note 60.
+  - Attack: 0 to 5000 ms. Default: 5 ms.
+  - Decay: 0 to 5000 ms. Default: 300 ms.
+  - Sustain: 0 to 1. Default: 0.3.
+  - Release: 0 to 5000 ms. Default: 300 ms.
+  - EG Amount: -8 to +8 octaves. Default: 0 (the envelope has no effect).
+
+  The cutoff is limited to 0.45 x the project sample rate.
+
+
+  AMP PAGE
+  --------
+
+  These controls exist separately for Amp1 and Amp2.
+
+  - Attack: 0 to 5000 ms. Default: 10 ms.
+  - Decay: 0 to 5000 ms. Default: 200 ms.
+  - Sustain: 0 to 1. Default: 0.7.
+  - Release: 0 to 5000 ms. Default: 300 ms.
+
+
+  LFO PAGE
+  --------
+
+  One LFO is shared by all voices and both paths.
+
+  - Waveform: sine, triangle, saw, square, random. Default: sine.
+  - Rate: 0.05 to 20 Hz. Default: 5 Hz.
+  - LFO to Pitch: 0 to 12 semitones. Default: 0.
+  - LFO to PulseWidth: 0 to 49 %. Default: 0. Affects the pulse waveform only.
+  - LFO to Cutoff: 0 to 4 octaves. Default: 0.
+  - Mod Wheel Vibrato: 0 to 2 semitones. Default: 0.5. This is the extra
+    pitch depth added by the mod wheel. It uses the LFO rate and waveform.
+  - LFO Phase: free, or reset on key. Default: free.
+
+
+  GLOBAL PAGE
+  -----------
+
+  - Master Level: 0 to 1. Default: 0.25.
+  - Voices: 1 to 32. Default: 8.
+  - Velocity to Amp: 0 to 1. Default: 0.7.
+  - Velocity to Cutoff: 0 to 4 octaves. Default: 0.
+  - Pitch Bend Range: 0 to 24 semitones. Default: 2.
+  - Portamento Time: 0 to 2000 ms. Default: 0 (off).
+  - Portamento Mode: always, or legato only. Default: always.
+  - Unison: 1 to 4 layers. Default: 1.
+  - Unison Detune: 0 to 50 cents. Default: 10 cents. Layers are spread up to
+    this amount above and below the played pitch.
+
+  Each unison layer uses one voice. The total is Voices x Unison,
+  limited to 32. For example, with Unison at 4, at most 8 notes can
+  sound at once.
+
+
+  MIDI SUPPORT
+  ------------
+
+  - Note on / off (with velocity)
+  - Pitch bend
+  - CC1: Mod wheel
+  - CC64: Sustain pedal
+  - CC120: All sound off
+  - CC121: Reset all controllers
+  - CC123: All notes off
+
+
+  NOTES
+  -----
+
+  - The output is mono (the same signal on left and right).
+  - High resonance, drive, or many voices can raise the level considerably.
+    Lower Master Level if the output clips.
+
+
+slider1:0<0,4,1{Osc,Filter,Amp,LFO,Global}>== Page ==
+
+// ---------- Voice 1 ----------
+slider2:0<0,6,1{saw,square,triangle,pulse,sine,white noise,pink noise}>Osc1 Waveform
+slider3:0<-7,7,1>Osc1 Octave
+slider4:0<-24,24,1>Osc1 Semitone
+slider5:0<-100,100,1>Osc1 Fine (cent)
+slider6:50<1,99,1>Osc1 PulseWidth (%)
+slider7:0.5<0,1,0.01>Osc1 Level
+slider8:0<0,2,1{LPF,BPF,HPF}>Filter1 Type
+slider9:12000<20,20000,1>Filter1 Cutoff (Hz)
+slider10:0.2<0,1,0.01>Filter1 Resonance
+slider11:5<0,5000,1>Filter1 Attack (ms)
+slider12:300<0,5000,1>Filter1 Decay (ms)
+slider13:0.3<0,1,0.01>Filter1 Sustain
+slider14:300<0,5000,1>Filter1 Release (ms)
+slider15:0<-8,8,0.01>Filter1 EG Amount (oct)
+slider16:10<0,5000,1>Amp1 Attack (ms)
+slider17:200<0,5000,1>Amp1 Decay (ms)
+slider18:0.7<0,1,0.01>Amp1 Sustain
+slider19:300<0,5000,1>Amp1 Release (ms)
+
+slider21:0<0,4,0.01>Filter1 Drive
+
+slider20:0<0,1,0.01>Filter1 Key Tracking
+
+// ---------- Voice 2 ----------
+slider22:0<0,6,1{saw,square,triangle,pulse,sine,white noise,pink noise}>Osc2 Waveform
+slider23:0<-7,7,1>Osc2 Octave
+slider24:0<-24,24,1>Osc2 Semitone
+slider25:7<-100,100,1>Osc2 Fine (cent)
+slider26:50<1,99,1>Osc2 PulseWidth (%)
+slider27:0.5<0,1,0.01>Osc2 Level
+slider28:0<0,2,1{LPF,BPF,HPF}>Filter2 Type
+slider29:12000<20,20000,1>Filter2 Cutoff (Hz)
+slider30:0.2<0,1,0.01>Filter2 Resonance
+slider31:5<0,5000,1>Filter2 Attack (ms)
+slider32:300<0,5000,1>Filter2 Decay (ms)
+slider33:0.3<0,1,0.01>Filter2 Sustain
+slider34:300<0,5000,1>Filter2 Release (ms)
+slider35:0<-8,8,0.01>Filter2 EG Amount (oct)
+slider36:10<0,5000,1>Amp2 Attack (ms)
+slider37:200<0,5000,1>Amp2 Decay (ms)
+slider38:0.7<0,1,0.01>Amp2 Sustain
+slider39:300<0,5000,1>Amp2 Release (ms)
+
+slider41:0<0,4,0.01>Filter2 Drive
+
+slider40:0<0,1,0.01>Filter2 Key Tracking
+
+// ---------- Master ----------
+slider42:0.25<0,1,0.01>Master Level
+slider43:8<1,32,1>Voices
+slider44:0.7<0,1,0.01>Velocity to Amp
+slider45:0<0,4,0.01>Velocity to Cutoff (oct)
+slider46:2<0,24,1>Pitch Bend Range (semitones)
+
+// ---------- LFO ----------
+slider47:0<0,4,1{sine,triangle,saw,square,random}>LFO Waveform
+slider48:5<0.05,20,0.01>LFO Rate (Hz)
+slider49:0<0,12,0.01>LFO to Pitch (semitones)
+slider50:0<0,49,1>LFO to PulseWidth (%)
+slider51:0<0,4,0.01>LFO to Cutoff (oct)
+slider52:0.5<0,2,0.01>Mod Wheel Vibrato (semitones)
+slider53:0<0,2000,1>Portamento Time (ms)
+slider54:0<0,1,1{always,legato only}>Portamento Mode
+slider55:1<1,4,1>Unison
+slider56:10<0,50,1>Unison Detune (cent)
+slider57:0<0,1,1{free,reset on key}>LFO Phase
+
+@init
+// Voice memory layout
+//   v[0] note, v[1] gate, v[2] age, v[3] velocity, v[4] key held
+//   v[5] current pitch (glides to v[0]), v[6] glide step, v[7] unison position -1..1
+//   v + 8  : path 1 (24 slots)
+//   v + 32 : path 2 (24 slots)
+// Path layout
+//   p[0] phase, p[1] inc
+//   p[2..4] filter EG (env, stage, release start)
+//   p[5..7] amp EG (env, stage, release start)
+//   p[8] ic1, p[9] ic2, p[10] a1, p[11] a2, p[12] a3, p[13] k
+//   p[14] coefficient update countdown
+//   p[16..18] pink noise filter state
+MAX_VOICES = 32;
+VOICE_SIZE = 64;
+CTRL_RATE = 16; // samples between filter coefficient updates
+memset(0, 0, MAX_VOICES * VOICE_SIZE);
+age = 0;
+pos = 0;
+pending = 0;
+bend = 0;  // -1..1
+last_note = -1; // portamento start
+pedal = 0; // sustain pedal (CC64)
+wheel = 0; // mod wheel (CC1), 0..1
+lfo_phase = 0;
+lfo_tick = 0;
+lfo_val = 0;   // -1..1
+lfo_ratio = 1; // pitch multiplier
+lfo_random = 0;
+
+// Set oscillator pitch. base: slider offset (1 or 21)
+function set_pitch(p, note, base)
+(
+  // Keep below Nyquist so the phase wrap stays valid
+  p[1] = min(440 * 2 ^ ((note - 69 + slider(base + 2) * 12 + slider(base + 3)
+    + slider(base + 4) / 100 + bend * slider46) / 12) / srate, 0.49);
+);
+
+// PolyBLEP: smooths a step at t = 0
+function polyblep(t, dt)
+local(x)
+(
+  t < dt ? (
+    x = t / dt;
+    x + x - x * x - 1;
+  ) : t > 1 - dt ? (
+    x = (t - 1) / dt;
+    x * x + x + x + 1;
+  ) : 0;
+);
+
+// Global LFO, updated at control rate and shared by all voices
+function update_lfo()
+(
+  lfo_phase += slider48 * CTRL_RATE / srate;
+  lfo_phase >= 1 ? (
+    lfo_phase -= 1;
+    lfo_random = rand(2) - 1;
+  );
+
+  lfo_val =
+    slider47 == 0 ? sin(2 * $pi * lfo_phase) :
+    slider47 == 1 ? 1 - 4 * abs(lfo_phase - 0.5) :
+    slider47 == 2 ? 2 * lfo_phase - 1 :
+    slider47 == 3 ? (lfo_phase < 0.5 ? 1 : -1) :
+    lfo_random;
+
+  lfo_ratio = 2 ^ (lfo_val * (slider49 + wheel * slider52) / 12);
+);
+
+function osc(p, waveform, pw)
+local(phase, inc, width, t2, white)
+(
+  inc = min(p[1] * lfo_ratio, 0.49);
+  phase = p[0] + inc;
+  phase >= 1 ? phase -= 1;
+  p[0] = phase;
+
+  waveform == 0 ? (
+    2 * phase - 1 - polyblep(phase, inc);
+  ) : waveform == 2 ? (
+    1 - 4 * abs(phase - 0.5);
+  ) : waveform == 4 ? (
+    sin(2 * $pi * phase);
+  ) : waveform == 5 ? (
+    rand(2) - 1;
+  ) : waveform == 6 ? (
+    // Pink noise (Paul Kellet's economy filter)
+    white = rand(2) - 1;
+    p[16] = 0.99765 * p[16] + white * 0.0990460;
+    p[17] = 0.96300 * p[17] + white * 0.2965164;
+    p[18] = 0.57000 * p[18] + white * 1.0526913;
+    (p[16] + p[17] + p[18] + white * 0.1848) * 0.2;
+  ) : (
+    width = waveform == 1 ? 0.5 : pw;
+    t2 = phase - width;
+    t2 < 0 ? t2 += 1;
+    (phase < width ? 1 : -1) + polyblep(phase, inc) - polyblep(t2, inc);
+  );
+);
+
+// ADSR. e[0] env, e[1] stage, e[2] release start
+function adsr(e, gate, attack, decay, sustain, release)
+(
+  gate && (e[1] == 0 || e[1] == 4) ? e[1] = 1;
+  !gate && e[1] != 0 && e[1] != 4 ? (
+    e[2] = e[0];
+    e[1] = 4;
+  );
+
+  e[1] == 1 ? (
+    e[0] += (attack > 0 ? 1 / (attack * 0.001 * srate) : 1);
+    e[0] >= 1 ? (e[0] = 1; e[1] = 2;);
+  );
+  e[1] == 2 ? (
+    e[0] -= (decay > 0 ? (1 - sustain) / (decay * 0.001 * srate) : 1);
+    e[0] <= sustain ? (e[0] = sustain; e[1] = 3;);
+  );
+  e[1] == 3 ? e[0] = sustain;
+  e[1] == 4 ? (
+    e[0] -= (release > 0 ? e[2] / (release * 0.001 * srate) : 1);
+    e[0] <= 0 ? (e[0] = 0; e[1] = 0;);
+  );
+
+  e[0];
+);
+
+// One path: oscillator -> filter -> amp
+function render_path(p, base, gate, vel, note)
+local(env, fc, g, k, a1, v1, v2, v3, input, mode, out)
+(
+  env = adsr(p + 2, gate, slider(base + 10), slider(base + 11),
+             slider(base + 12), slider(base + 13));
+
+  p[14] <= 0 ? (
+    fc = slider(base + 8) * 2 ^ (env * slider(base + 14) + vel * slider45 + lfo_val * slider51
+                              + slider(base + 19) * (note - 60) / 12); // key tracking
+    fc = min(max(fc, 20), srate * 0.45);
+    g = tan($pi * fc / srate);
+    k = 2 - 1.96 * slider(base + 9);
+    a1 = 1 / (1 + g * (g + k));
+    p[10] = a1;
+    p[11] = g * a1;
+    p[12] = g * g * a1;
+    p[13] = k;
+    p[14] = CTRL_RATE;
+  );
+  p[14] -= 1;
+
+  input = osc(p, slider(base + 1),
+              min(max((slider(base + 5) + lfo_val * slider50) / 100, 0.01), 0.99));
+  v3 = input - p[9];
+  v1 = p[10] * p[8] + p[11] * v3;
+  v2 = p[9] + p[11] * p[8] + p[12] * v3;
+  p[8] = 2 * v1 - p[8];
+  p[9] = 2 * v2 - p[9];
+
+  mode = slider(base + 7);
+  out = mode == 0 ? v2 : mode == 1 ? v1 : input - p[13] * v1 - v2;
+
+  // Drive (bypassed at 0)
+  k = slider(base + 20) * 8;
+  out = out * (1 + k) / (1 + k * abs(out));
+
+  out * slider(base + 6) * adsr(p + 5, gate, slider(base + 15), slider(base + 16),
+                                slider(base + 17), slider(base + 18));
+);
+
+// A voice is busy while the key is held or an amp EG is running
+function is_busy(v)
+(
+  v[1] || v[14] != 0 || v[38] != 0; // v[14], v[38]: amp EG stages
+);
+
+// Pick a voice: same note > free > oldest released > oldest
+function find_voice(note)
+local(i, v, score, best, best_score)
+(
+  i = 0;
+  best = 0;
+  best_score = -1;
+  loop(min(slider43 * slider55, MAX_VOICES),
+    v = i * VOICE_SIZE;
+    score = v[2] == age ? -2 : // already used by this note
+            v[0] == note && is_busy(v) ? 3000000000 :
+            !is_busy(v) ? 2000000000 :
+            !v[4] ? 1000000000 + (age - v[2]) :
+            age - v[2];
+    score > best_score ? (best = v; best_score = score;);
+    i += 1;
+  );
+  best;
+);
+
+// Set both oscillators of a voice from its current pitch and detune
+function apply_pitch(v)
+local(n)
+(
+  n = v[5] + v[7] * slider56 / 100;
+  set_pitch(v + 8, n, 1);
+  set_pitch(v + 32, n, 21);
+);
+
+// Re-apply pitch to all sounding voices
+function update_pitches()
+local(i, v)
+(
+  i = 0;
+  loop(MAX_VOICES,
+    v = i * VOICE_SIZE;
+    is_busy(v) ? apply_pitch(v);
+    i += 1;
+  );
+);
+
+// Portamento: move gliding voices one control step
+function glide_voices()
+local(i, v)
+(
+  i = 0;
+  loop(MAX_VOICES,
+    v = i * VOICE_SIZE;
+    v[5] != v[0] && is_busy(v) ? (
+      v[5] += v[6];
+      (v[6] >= 0 && v[5] >= v[0]) || (v[6] <= 0 && v[5] <= v[0]) ? v[5] = v[0];
+      apply_pitch(v);
+    );
+    i += 1;
+  );
+);
+
+function note_on(note, velocity)
+local(i, v, k, held, start, steps)
+(
+  held = 0;
+  i = 0;
+  loop(MAX_VOICES,
+    (i * VOICE_SIZE)[4] ? held = 1;
+    i += 1;
+  );
+
+  start = slider53 > 0 && last_note >= 0 && (slider54 == 0 || held) ? last_note : note;
+  steps = max(slider53 * 0.001 * srate / CTRL_RATE, 1);
+  last_note = note;
+  age += 1;
+
+  k = 0;
+  loop(slider55, // one voice per unison layer
+    v = find_voice(note);
+    !is_busy(v) ? (
+      // A silent voice may still hold an unfinished filter EG: start from zero
+      v[10] = 0; v[34] = 0;
+      // Random start phase keeps unison layers from stacking up
+      slider55 > 1 ? (v[8] = rand(1); v[32] = rand(1););
+    );
+    v[0] = note;
+    v[1] = 1;
+    v[2] = age;
+    v[3] = velocity / 127;
+    v[4] = 1;
+    v[5] = start;
+    v[6] = (note - start) / steps;
+    v[7] = slider55 > 1 ? 2 * k / (slider55 - 1) - 1 : 0;
+
+    // Restart all EGs from their current level (no click)
+    v[11] = 0; v[14] = 0; v[35] = 0; v[38] = 0;
+    // Update filter coefficients right away
+    v[22] = 0; v[46] = 0;
+
+    apply_pitch(v);
+    k += 1;
+  );
+
+  // Restart the LFO on every key press if selected
+  slider57 == 1 ? (
+    lfo_phase = 0;
+    lfo_tick = 0;
+    lfo_random = rand(2) - 1;
+  );
+);
+
+function note_off(note)
+local(i, v)
+(
+  i = 0;
+  loop(MAX_VOICES,
+    v = i * VOICE_SIZE;
+    v[0] == note ? (
+      v[4] = 0;
+      !pedal ? v[1] = 0;
+    );
+    i += 1;
+  );
+);
+
+// Release all voices whose key is up (all = 1: release every voice)
+function release_voices(all)
+local(i, v)
+(
+  i = 0;
+  loop(MAX_VOICES,
+    v = i * VOICE_SIZE;
+    all ? v[4] = 0;
+    !v[4] ? v[1] = 0;
+    i += 1;
+  );
+);
+
+// Show or hide a range of sliders
+function show_range(first, last, visible)
+local(i)
+(
+  i = first;
+  loop(last - first + 1,
+    slider_show(2 ^ (i - 1), visible);
+    i += 1;
+  );
+);
+
+function handle_midi(msg1, msg23)
+local(status, data1, data2)
+(
+  status = msg1 & 240;
+  data1 = msg23 & 127;
+  data2 = (msg23 / 256) | 0;
+
+  status == 144 && data2 > 0 ? (
+    note_on(data1, data2);
+  ) : status == 128 || status == 144 ? (
+    note_off(data1);
+  ) : status == 224 ? ( // Pitch bend (14 bit)
+    bend = (data1 + data2 * 128 - 8192) / 8192;
+    update_pitches();
+  ) : status == 176 ? (
+    data1 == 1 ? wheel = data2 / 127; // Mod wheel
+    data1 == 64 ? ( // Sustain pedal
+      pedal = data2 >= 64;
+      !pedal ? release_voices(0);
+    );
+    data1 == 121 ? ( // Reset all controllers
+      pedal = 0;
+      bend = 0;
+      wheel = 0;
+      release_voices(0);
+      update_pitches();
+    );
+    data1 == 123 ? release_voices(1); // All notes off
+    data1 == 120 ? memset(0, 0, MAX_VOICES * VOICE_SIZE); // All sound off
+  );
+);
+
+@slider
+// Show only the sliders of the selected page
+page = slider1;
+show_range(2, 7, page == 0);
+show_range(22, 27, page == 0);
+
+show_range(8, 15, page == 1);
+show_range(20, 21, page == 1);
+show_range(28, 35, page == 1);
+show_range(40, 41, page == 1);
+
+show_range(16, 19, page == 2);
+show_range(36, 39, page == 2);
+
+show_range(47, 52, page == 3);
+show_range(57, 57, page == 3);
+show_range(42, 46, page == 4);
+show_range(53, 56, page == 4);
+
+@block
+pos = 0;
+pending = midirecv(offset, msg1, msg23);
+
+// Apply pitch slider changes to sounding voices
+update_pitches();
+
+@sample
+// Handle MIDI events at their exact position
+while (pending && offset <= pos) (
+  handle_midi(msg1, msg23);
+  pending = midirecv(offset, msg1, msg23);
+);
+pos += 1;
+
+lfo_tick <= 0 ? (
+  update_lfo();
+  glide_voices();
+  lfo_tick = CTRL_RATE;
+);
+lfo_tick -= 1;
+
+mix = 0;
+i = 0;
+loop(MAX_VOICES,
+  v = i * VOICE_SIZE;
+  is_busy(v) ? (
+    voice_out = render_path(v + 8, 1, v[1], v[3], v[5]);
+    voice_out += render_path(v + 32, 21, v[1], v[3], v[5]);
+    mix += voice_out * (1 - slider44 * (1 - v[3]));
+  );
+  i += 1;
+);
+
+spl0 = spl1 = mix * slider42 / sqrt(slider55);
