@@ -1,0 +1,395 @@
+desc: 12bitSampler bitcrusher
+author: pirosawatrax
+version: 1.0
+about:
+  # PT 12-Bit Sampler
+
+    A vintage sampler-style effect for REAPER (JSFX), inspired by classic 8-bit and 12-bit digital samplers.
+
+    It combines sample rate reduction, bit depth reduction, low-pass filtering, saturation, and dither. It does not model any specific hardware unit.
+
+    - **Author:** pirosawatrax
+    - **Version:** 1.0
+
+    ## Features
+
+    - Sample rate reduction (7.5–48 kHz) and bit depth reduction (8–16 bit)
+    - Pre-drive, input saturation, and output saturation with bias control
+    - 6-pole Butterworth input and output low-pass filters
+    - Triangular (TPDF) dither and analog-style smoothing
+    - Up to 8x oversampling and optional jitter reduction
+    - Mono and stereo modes
+    - Automatic gain compensation and output trim
+
+    ## Installation
+
+    1. In REAPER, choose **Options > Show REAPER resource path in explorer/finder**.
+    2. Copy the `.jsfx` file into the `Effects` folder.
+    3. Open the FX browser, press **F5** to rescan, and search for "12bit".
+
+    ## Parameters
+
+    - **SampleRate** (7.5–48 kHz, default: 26.04 kHz): Effective sampling rate. Lower values add more aliasing and grit.
+    - **BitDepth** (8–16 bit, default: 12 bit): Quantization depth. Lower values add more noise and distortion.
+    - **PreDrive** (1–20 dB, default: 3 dB): Saturation before the input filter. It also raises the level.
+    - **InputFilter** (3–20 kHz, default: 20 (Auto)): Input low-pass cutoff. See below.
+    - **InputDrive** (0.5–5.0, default: 1.0): Drive of the input saturation stage.
+    - **InputBias** (-0.5–0.5, default: 0): Changes the asymmetry of the input saturation.
+    - **OutputFilter** (0.02–20 kHz, default: 20 kHz): Output low-pass cutoff. Lower values sound darker.
+    - **OutputDrive** (0.5–5.0, default: 1.0): Drive of the output saturation stage.
+    - **OutputBias** (-0.5–0.5, default: 0): Changes the asymmetry of the output saturation.
+    - **DitherAmount** (0–1 LSB, default: 0.5): Amount of TPDF dither added before quantization.
+    - **AnalogSmoothing** (0–100%, default: 30%): Softens the stepped signal. 0% is bypass.
+    - **Mode** (Mono / Stereo, default: Mono): Mono sums left and right before processing.
+    - **AutoGain** (Off / On, default: On): Matches the output RMS level to the input (up to +18 dB).
+    - **OutputTrim** (-24 to +24 dB, default: 0 dB): Final output level.
+    - **Oversampling** (1x / 2x / 4x / 8x, default: 4x): Reduces aliasing from the saturation stages.
+    - **JitterReduction** (Off / On, default: On): Interpolates sampling instants to reduce timing jitter.
+
+    ### Notes on parameters
+
+    - **InputFilter:** A value of exactly 20 enables Auto mode, which sets the cutoff to 0.42 × SampleRate.
+    - **Filter limit:** Both filter cutoffs are limited to 0.45 × the project sample rate.
+    - **Saturation:** The curve is slightly asymmetrical by design, even with the bias at 0.
+    - **AutoGain:** It also compensates for level lost through filtering. Turn it off if you want a filter cut to lower the volume.
+    - **Oversampling:** At 2x and above, the plugin adds 48 samples of latency, which is reported to REAPER. Higher settings use more CPU.
+    - **JitterReduction:** Turn it off for a grittier sound.
+
+    ## Suggested Settings
+
+    ### Vintage 12-Bit
+
+    Use the default values, and set **Mode** to Stereo for stereo material.
+
+    ### 8-Bit Lo-Fi
+
+    - **SampleRate:** 15 kHz
+    - **BitDepth:** 8 bit
+    - **PreDrive:** 6 dB
+    - **InputDrive:** 1.5
+    - **OutputDrive:** 1.2
+    - **AnalogSmoothing:** 10%
+
+    ## Signal Flow
+
+    1. Mode selection (stereo or mono sum)
+    2. Input level detection for AutoGain
+    3. Upsampling (2x and above)
+    4. PreDrive saturation
+    5. Input low-pass filter
+    6. Input saturation
+    7. Sample rate reduction, dither, and quantization
+    8. Analog smoothing
+    9. Output low-pass filter
+    10. Output saturation
+    11. Downsampling (2x and above)
+    12. AutoGain and OutputTrim
+
+
+slider1:26.04<7.5,48.0,0.01>SampleRate (kHz)
+slider2:12<8,16,1>BitDepth (bit)
+slider3:3<1,20,0.01>PreDrive (dB)
+slider4:20<3,20,0.01>InputFilter (20kHz=auto)
+slider5:1.0<0.5,5.0,0.01>InputDrive
+slider6:0.0<-0.5,0.5,0.001>InputBias
+slider7:20<0.02,20,0.01>OutputFilter (kHz)
+slider8:1.0<0.5,5.0,0.01>OutputDrive
+slider9:0.0<-0.5,0.5,0.001>OutputBias
+slider10:0.5<0,1,0.1>DitherAmount (LSB)
+slider11:30<0,100,1>AnalogSmoothing (%)
+slider12:0<0,1,1{mono,stereo}>mode
+slider13:1<0,1,1{off,on}>AutoGain
+slider14:0<-24,24,0.1>OutputTrim (dB)
+slider15:2<0,3,1{1x,2x,4x,8x}>Oversampling
+slider16:1<0,1,1{off,on}>JitterReduction
+
+@init
+function tanh(x)
+(
+  x > 10 ? 1 :
+  x < -10 ? -1 :
+  (
+    x = exp(2*x);
+    (x-1)/(x+1);
+  );
+);
+
+function bw6_set_fc(fc, sr)
+  local(K, Norm, Q1, Q2, Q3)
+  instance(b01, b11, b21, a11, a21, b02, b12, b22, a12, a22, b03, b13, b23, a13, a23)
+(
+  Q1 = 0.5176380902050415;
+  Q2 = 0.7071067811865476;
+  Q3 = 1.9318516525781366;
+  K = tan($pi * fc / sr);
+
+  // Section 1
+  Norm = 1 / (1 + K / Q1 + K * K);
+  b01 = K * K * Norm; b11 = 2 * b01; b21 = b01;
+  a11 = 2 * (K * K - 1) * Norm;
+  a21 = (1 - K / Q1 + K * K) * Norm;
+
+  // Section 2
+  Norm = 1 / (1 + K / Q2 + K * K);
+  b02 = K * K * Norm; b12 = 2 * b02; b22 = b02;
+  a12 = 2 * (K * K - 1) * Norm;
+  a22 = (1 - K / Q2 + K * K) * Norm;
+
+  // Section 3
+  Norm = 1 / (1 + K / Q3 + K * K);
+  b03 = K * K * Norm; b13 = 2 * b03; b23 = b03;
+  a13 = 2 * (K * K - 1) * Norm;
+  a23 = (1 - K / Q3 + K * K) * Norm;
+);
+
+function bw6_process(input)
+  local(y1, y2, y3)
+  instance(x11, x21, y11, y21, x12, x22, y12, y22, x13, x23, y13, y23,
+           b01, b11, b21, a11, a21, b02, b12, b22, a12, a22, b03, b13, b23, a13, a23)
+(
+  // Section 1
+  y1 = b01 * input + b11 * x11 + b21 * x21 - a11 * y11 - a21 * y21;
+  x21 = x11; x11 = input;
+  y21 = y11; y11 = y1;
+
+  // Section 2
+  y2 = b02 * y1 + b12 * x12 + b22 * x22 - a12 * y12 - a22 * y22;
+  x22 = x12; x12 = y1;
+  y22 = y12; y12 = y2;
+
+  // Section 3
+  y3 = b03 * y2 + b13 * x13 + b23 * x23 - a13 * y13 - a23 * y23;
+  x23 = x13; x13 = y2;
+  y23 = y13; y13 = y3;
+
+  y3;
+);
+
+function saturate(input, drive, bias)
+  local(driven)
+  instance(dc_x1, dc_y1)
+(
+  driven = (input + bias) * drive;
+  driven = driven > 0 ? tanh(driven * 0.4) / 0.4 : tanh(driven * 0.9) / 0.9;
+
+  dc_y1 = driven - dc_x1 + dc_r * dc_y1;
+  dc_x1 = driven;
+  dc_y1;
+);
+
+function quantize(x)
+  global(half)
+(
+  max(-half, min(half - 1, floor(x * half + 0.5))) / half;
+);
+
+// ---- oversampling: windowed-sinc FIR (Kaiser), linear phase ----
+TAPS = 48;            // taps per phase = latency in host samples
+fir = 0;              // 512 slots
+upL = 512; upR = 576; // 64 slots each (input history)
+dnL = 640; dnR = 1152; // 512 slots each (oversampled history)
+
+function bessel_i0(x)
+  local(sum, term, k)
+(
+  sum = term = k = 1;
+  loop(30,
+    term *= (x / (2 * k)) ^ 2;
+    sum += term;
+    k += 1;
+  );
+  sum;
+);
+
+function os_setup(factor)
+  local(k, m, fc, mid, beta, w, r, sum)
+(
+  fir_len = TAPS * factor + 1;
+  mid = TAPS * factor * 0.5;
+  fc = 0.5 / factor; // cutoff = host Nyquist
+  beta = 8;
+  sum = k = 0;
+  loop(fir_len,
+    m = k - mid;
+    r = m / mid;
+    w = bessel_i0(beta * sqrt(max(0, 1 - r * r))) / bessel_i0(beta);
+    fir[k] = (m == 0 ? 2 * fc : sin(2 * $pi * fc * m) / ($pi * m)) * w;
+    sum += fir[k];
+    k += 1;
+  );
+  k = 0;
+  loop(fir_len, fir[k] /= sum; k += 1;);
+  memset(upL, 0, 64 * 2 + 512 * 2);
+  upos = dpos = 0;
+  pdc_delay = factor > 1 ? TAPS : 0;
+  pdc_bot_ch = 0;
+  pdc_top_ch = 2;
+  last_os = factor;
+);
+
+last_os = 0;
+phase = 1;
+agc = agc_target = 1;
+
+@slider
+sr_hz = slider1 * 1000;
+os = 2 ^ slider15;
+osr = srate * os; // internal processing rate
+os != last_os ? os_setup(os);
+step = min(sr_hz / osr, 1);
+jitfix = slider16 == 1;
+
+prdr_lin = 10 ^ (slider3 / 20);
+nrm = 1.0 / tanh(prdr_lin);
+
+ifco = slider4 == 20 ? sr_hz * 0.42 : slider4 * 1000;
+ifco = min(ifco, srate * 0.45);
+ofco = min(slider7 * 1000, srate * 0.45);
+
+idr = slider5;
+ibs = slider6;
+odr = slider8;
+obs = slider9;
+dth = slider10;
+// 0% = bypass, 100% = darkest; same response at any rate (reference: 48 kHz)
+alpha = 1 - (slider11 / 100 * 0.85) ^ (48000 / osr);
+
+// DC blocker at about 5 Hz, independent of project sample rate
+dc_r = exp(-2 * $pi * 5 / osr);
+stereo = slider12 == 1;
+
+in_l.bw6_set_fc(ifco, osr);
+in_r.bw6_set_fc(ifco, osr);
+out_l.bw6_set_fc(ofco, osr);
+out_r.bw6_set_fc(ofco, osr);
+
+autogain = slider13 == 1;
+trim = 10 ^ (slider14 / 20);
+rms_coef = 1 - exp(-1 / (0.3 * srate));
+agc_coef = 1 - exp(-1 / (0.05 * srate));
+
+half = 2 ^ (slider2 - 1);
+lsb = 1 / half;
+
+@block
+os != last_os ? os_setup(os);
+
+@sample
+// mode
+stereo ? (
+  inL = spl0;
+  inR = spl1;
+) : (
+  inL = inR = (spl0 + spl1) * 0.5;
+);
+
+// input power (reference for auto gain)
+pow_in = (inL * inL + inR * inR) * 0.5;
+
+// push host-rate input into the upsampler history
+os > 1 ? (
+  upos = (upos + 1) & 63;
+  upL[upos] = inL;
+  upR[upos] = inR;
+);
+
+// ---- oversampled section ----
+p = 0;
+loop(os,
+  // upsample (polyphase FIR)
+  os > 1 ? (
+    xL = xR = j = 0;
+    k = p;
+    while (k < fir_len) (
+      n = (upos - j) & 63;
+      xL += fir[k] * upL[n];
+      xR += fir[k] * upR[n];
+      k += os;
+      j += 1;
+    );
+    xL *= os;
+    xR *= os;
+  ) : (
+    xL = inL;
+    xR = inR;
+  );
+
+  // predrive
+  xL = tanh(xL * prdr_lin) * nrm;
+  xR = tanh(xR * prdr_lin) * nrm;
+
+  // input filter
+  xL = in_l.bw6_process(xL);
+  xR = in_r.bw6_process(xR);
+
+  // input saturation
+  xL = satin_l.saturate(xL, idr, ibs);
+  xR = satin_r.saturate(xR, idr, ibs);
+
+  // sample rate reduction + dither + bit reduction
+  phase += step;
+  phase >= 1 ? (
+    phase -= 1;
+    // time since the exact sampling instant, in internal samples
+    frac = jitfix ? phase / step : 0;
+    weight = jitfix ? frac : 1;
+    ditherL = (rand(1) - rand(1)) * dth * lsb;
+    ditherR = stereo ? (rand(1) - rand(1)) * dth * lsb : ditherL;
+    newL = quantize(xL + (prevL - xL) * frac + ditherL);
+    newR = quantize(xR + (prevR - xR) * frac + ditherR);
+    stepL = holdL + (newL - holdL) * weight;
+    stepR = holdR + (newR - holdR) * weight;
+    holdL = newL;
+    holdR = newR;
+  ) : (
+    stepL = holdL;
+    stepR = holdR;
+  );
+  prevL = xL;
+  prevR = xR;
+
+  // analog smoothing
+  smL += alpha * (stepL - smL);
+  smR += alpha * (stepR - smR);
+
+  // output filter
+  yL = out_l.bw6_process(smL);
+  yR = out_r.bw6_process(smR);
+
+  // output saturation
+  yL = satout_l.saturate(yL, odr, obs);
+  yR = satout_r.saturate(yR, odr, obs);
+
+  // downsample: filter and keep one sample per host sample
+  os > 1 ? (
+    dpos = (dpos + 1) & 511;
+    dnL[dpos] = yL;
+    dnR[dpos] = yR;
+    p == 0 ? (
+      outL = outR = k = 0;
+      loop(fir_len,
+        n = (dpos - k) & 511;
+        outL += fir[k] * dnL[n];
+        outR += fir[k] * dnR[n];
+        k += 1;
+      );
+    );
+  ) : (
+    outL = yL;
+    outR = yR;
+  );
+  p += 1;
+);
+
+// auto gain: match output RMS to input RMS (stereo linked)
+rms_in += rms_coef * (pow_in - rms_in);
+rms_out += rms_coef * ((outL * outL + outR * outR) * 0.5 - rms_out);
+// hold the gain while the input is nearly silent
+rms_in > 0.0000001 && rms_out > 0.000000000001 ? (
+  agc_target = max(0.001, min(8, sqrt(rms_in / rms_out)));
+);
+agc += agc_coef * (agc_target - agc);
+gain = (autogain ? agc : 1) * trim;
+
+spl0 = outL * gain;
+spl1 = outR * gain;
