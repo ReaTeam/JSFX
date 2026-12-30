@@ -1,6 +1,9 @@
 desc: Automatic Gain Stager
 author: Dylan Madigan
 version: 1.0
+provides:
+  .
+  . > New file 1.jsfx
 about:
   This is a Gain plugin with a VU meter and a feature to automatically match the output volume to a target level.
 
